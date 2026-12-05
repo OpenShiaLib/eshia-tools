@@ -1,3 +1,7 @@
 # gh CLI config for the dedicated Eshia GitHub account (GH_CONFIG_DIR).
 # Contains an auth token — must never be committed.
 .gh/
+
+# python
+__pycache__/
+*.pyc

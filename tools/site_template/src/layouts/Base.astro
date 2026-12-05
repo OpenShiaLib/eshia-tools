@@ -1,0 +1,166 @@
+---
+// Base layout: handles direction, fonts, and the mandatory
+// "publication is not endorsement" notice (see PURPOSE.md rule 3).
+export interface Props {
+  title: string;
+  description?: string;
+  lang: string;
+  dir?: 'rtl' | 'ltr';
+  toc?: Array<{ slug: string; title: string }>;
+  activeSlug?: string;
+  languages?: Array<{ code: string; label: string }>;
+  bookTitle?: string;
+}
+
+const {
+  title,
+  description = '',
+  lang,
+  dir = 'ltr',
+  toc = [],
+  activeSlug = '',
+  languages = [],
+  bookTitle = '',
+} = Astro.props;
+
+const NOTICE: Record<string, string> = {
+  ar: 'هذا النص يُنشر مجردًا كمرجعٍ للبحث، دون أي حكمٍ على محتواه. نشرُه لا يعني التأييدَ ولا التوصيةَ ولا دعوةً إلى الاعتقاد أو العمل.',
+  fa: 'این متن صرفاً به‌عنوان مرجعِ پژوهشی و بدون داوری دربارهٔ محتوای آن منتشر شده است. انتشار آن به معنای تأیید، توصیه یا دعوت به باور یا عمل نیست.',
+  en: 'This text is published purely as a research reference, without judgement of its content. Publication is not endorsement, recommendation, or an invitation to believe or to act.',
+};
+const notice = NOTICE[lang] ?? NOTICE.en;
+const noticeLang = NOTICE[lang] ? lang : 'en';
+
+const currentPath = Astro.url.pathname;
+---
+<!doctype html>
+<html lang={lang} dir={dir}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description || notice} />
+    <meta name="robots" content="index,follow" />
+    <title>{title}</title>
+    <link rel="stylesheet" href="/styles/global.css" />
+  </head>
+  <body data-lang={lang} data-dir={dir}>
+    <a class="skip" href="#main">skip to content</a>
+
+    <header class="topbar">
+      <div class="brand">
+        <a href={`/${lang}/`}>{bookTitle}</a>
+        <span class="badge" title="Reference archive">reference</span>
+      </div>
+
+      <form class="search" role="search" data-search>
+        <input
+          type="search"
+          name="q"
+          placeholder={lang === 'ar' || lang === 'fa' ? 'جستجو…' : 'Search…'}
+          autocomplete="off"
+          aria-label="Search"
+        />
+        <div class="results" hidden data-results></div>
+      </form>
+
+      <nav class="langs" aria-label="Languages">
+        {languages.map((l) => (
+          <a
+            href={`/${l.code}/`}
+            class={l.code === lang ? 'on' : ''}
+            hreflang={l.code}
+          >{l.label}</a>
+        ))}
+      </nav>
+    </header>
+
+    <div class="shell">
+      <nav class="toc" aria-label="Table of contents" data-toc>
+        <h2>{lang === 'ar' || lang === 'fa' ? 'فهرست' : 'Contents'}</h2>
+        <ol>
+          {toc.map((c) => (
+            <li>
+              <a
+                href={`/${lang}/${c.slug}/`}
+                class={c.slug === activeSlug ? 'on' : ''}
+              >{c.title}</a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      <main id="main" class="page">
+        <slot />
+      </main>
+    </div>
+
+    <footer class="notice" lang={noticeLang} dir={noticeLang === 'en' ? 'ltr' : 'rtl'}>
+      <p>{notice}</p>
+      <p class="fine">
+        Eshia reference archive · publication is not endorsement ·
+        <a href="/purpose/">purpose &amp; rules</a>
+      </p>
+    </footer>
+
+    <script define:vars={{ lang }}>
+      // ---- search (client-side, index loaded on first use) ----
+      const form = document.querySelector('[data-search]');
+      const box = form?.querySelector('[data-results]');
+      const input = form?.querySelector('input');
+      let index = null;
+
+      async function loadIndex() {
+        if (index) return index;
+        const res = await fetch(`/${lang}/search-index.json`);
+        index = await res.json();
+        return index;
+      }
+
+      function score(hay, needle) {
+        const h = hay.toLowerCase();
+        const n = needle.toLowerCase();
+        const i = h.indexOf(n);
+        if (i < 0) return 0;
+        return 100 - Math.min(i, 99);
+      }
+
+      form?.addEventListener('submit', (e) => e.preventDefault());
+      input?.addEventListener('input', async () => {
+        const q = input.value.trim();
+        if (q.length < 2) { box.hidden = true; return; }
+        const idx = await loadIndex();
+        const hits = idx
+          .map((e) => ({ e, s: score(e.t, q) }))
+          .filter((x) => x.s > 0)
+          .sort((a, b) => b.s - a.s)
+          .slice(0, 20);
+        box.innerHTML = hits.length
+          ? hits.map(({ e }) =>
+              `<a href="/${lang}/${e.c}/#${e.i}">` +
+              `<span class="ch">${e.h}</span>` +
+              `<span class="sn">${escapeHtml(e.t)}</span></a>`
+            ).join('')
+          : '<p class="none">—</p>';
+        box.hidden = false;
+      });
+
+      function escapeHtml(s) {
+        return s.replace(/[&<>"]/g, (c) =>
+          ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      }
+
+      document.addEventListener('click', (e) => {
+        if (!form.contains(e.target)) box.hidden = true;
+      });
+
+      // ---- mobile toc toggle ----
+      const toc = document.querySelector('[data-toc]');
+      const btn = document.createElement('button');
+      btn.className = 'toc-toggle';
+      btn.textContent = '☰';
+      btn.setAttribute('aria-label', 'Toggle contents');
+      btn.addEventListener('click', () => toc.classList.toggle('open'));
+      document.body.appendChild(btn);
+    </script>
+  </body>
+</html>

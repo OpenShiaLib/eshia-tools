@@ -1,0 +1,59 @@
+---
+import Base from '../../layouts/Base.astro';
+import {
+  books, tocOf, availableLanguages, isRtl, LANG_LABELS,
+} from '../../lib/books';
+
+export function getStaticPaths() {
+  return Object.keys(books).map((lang) => ({ params: { lang } }));
+}
+
+const { lang } = Astro.params;
+const book = books[lang!];
+const toc = tocOf(book);
+const languages = availableLanguages();
+
+const NOTICE: Record<string, string> = {
+  ar: 'هذا النص يُنشر مجردًا كمرجعٍ للبحث، دون أي حكمٍ على محتواه. نشرُه لا يعني التأييدَ ولا التوصيةَ ولا دعوةً إلى الاعتقاد أو العمل.',
+  fa: 'این متن صرفاً به‌عنوان مرجعِ پژوهشی و بدون داوری دربارهٔ محتوای آن منتشر شده است. انتشار آن به معنای تأیید، توصیه یا دعوت به باور یا عمل نیست.',
+  en: 'This text is published purely as a research reference, without judgement of its content. Publication is not endorsement, recommendation, or an invitation to believe or to act.',
+};
+const notice = NOTICE[lang!] ?? NOTICE.en;
+const noticeLang = NOTICE[lang!] ? lang! : 'en';
+
+const src = book.source_language;
+const showSource = src && src !== lang;
+---
+
+<Base
+  title={`${book.slug} — ${LANG_LABELS[lang!] ?? lang}`}
+  lang={lang!}
+  dir={isRtl(lang!) ? 'rtl' : 'ltr'}
+  toc={toc}
+  languages={languages}
+  bookTitle={book.slug}
+>
+  <h1>{toc[0]?.title ?? book.slug}</h1>
+
+  <p class="lede" lang={noticeLang} dir={noticeLang === 'en' ? 'ltr' : 'rtl'}>
+    {notice}
+  </p>
+
+  <p class="lede">
+    {book.chapters.length} chapters
+    {book.stats?.pages ? <> · {book.stats.pages} print pages</> : null}
+    {book.stats?.footnotes ? <> · {book.stats.footnotes} footnotes</> : null}
+    {showSource ? <> · {lang} ← {src}</> : null}
+  </p>
+
+  <ol class="card-grid">
+    {toc.map((c, i) => (
+      <li>
+        <a class="card" href={`/${lang}/${c.slug}/`}>
+          <span class="n">{String(i + 1).padStart(2, '0')}</span>
+          {c.title}
+        </a>
+      </li>
+    ))}
+  </ol>
+</Base>

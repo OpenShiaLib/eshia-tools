@@ -1,0 +1,365 @@
+# Eshia Global Glossary — لغت‌نامهٔ سراسری اصطلاحات
+#
+# Canonical terminology shared by ALL book repositories. Every translation
+# in every repo must follow these renderings so that the same Arabic/Persian
+# term is translated identically across the whole collection.
+#
+# A book may add its own terms in <repo>/glossary.yml; those are merged on
+# top of this file (book term with the same `source` wins).
+#
+# Schema (per entry):
+#   source   : the term in the source language (Arabic/Persian, as written)
+#   render   : {lang: approved rendering}   <- authoritative
+#   note     : short usage note (disambiguation, do-not-translate flag, etc.)
+#   variants : optional list of other spellings that map to the same term
+#   kind     : one of: concept | name | title | formula | refrain | refrain
+#
+# Languages: en, fa, ar, fr, es, pt, ru, zh, hi, ur   (top-10 world languages)
+#   NOTE: fa and ar appear both as sources and as targets in this collection.
+
+version: 1
+scope: global
+languages: [en, fa, ar, fr, es, pt, ru, zh, hi, ur]
+
+# ---------------------------------------------------------------------------
+# Core Islamic concepts — must stay consistent across all 50 books
+# ---------------------------------------------------------------------------
+terms:
+  - source: التوحيد
+    kind: concept
+    note: "central term of the collection; never translate loosely as 'unity of God' in running prose"
+    render:
+      en: "tawhid"
+      fa: "توحید"
+      ar: "التوحید"
+      fr: "tawhid"
+      es: "tawhid"
+      pt: "tawhid"
+      ru: "таухид"
+      zh: "认主独一 (tawhid)"
+      hi: "तौहीद (tawhid)"
+      ur: "توحید"
+
+  - source: التشبیه
+    kind: concept
+    note: "technical opposite of tawhid in kalaam"
+    render:
+      en: "tashbih"
+      fa: "تشبیه"
+      ar: "التشبیه"
+      fr: "tashbih"
+      es: "tashbih"
+      pt: "tashbih"
+      ru: "ташбих"
+      zh: "拟人论 (tashbih)"
+      hi: "तश्बीह (tashbih)"
+      ur: "تشبیہ"
+
+  - source: العدل
+    kind: concept
+    note: "divine justice as a usul principle"
+    render:
+      en: "divine justice"
+      fa: "عدل"
+      ar: "العدل"
+      fr: "justice divine"
+      es: "justicia divina"
+      pt: "justiça divina"
+      ru: "божественная справедливость"
+      zh: "神的公正 (divine justice)"
+      hi: "दैविक न्याय (divine justice)"
+      ur: "عدالتِ الٰہی"
+
+  - source: الإمامة
+    kind: concept
+    note: "the institution of the Imamate"
+    render:
+      en: "Imamate"
+      fa: "امامت"
+      ar: "الإمامة"
+      fr: "Imamat"
+      es: "Imamato"
+      pt: "Imamato"
+      ru: "имамат"
+      zh: "伊玛目职位 (Imamate)"
+      hi: "इमामत (Imamate)"
+      ur: "امامت"
+
+  - source: الواجب
+    kind: concept
+    note: "legally/religiously obligatory"
+    render:
+      en: "obligatory"
+      fa: "واجب"
+      ar: "الواجب"
+      fr: "obligatoire"
+      es: "obligatorio"
+      pt: "obrigatório"
+      ru: "обязательный"
+      zh: "当然的 (obligatory)"
+      hi: "अनिवार्य (obligatory)"
+      ur: "واجب"
+
+  - source: الممتنع
+    kind: concept
+    note: "logically/divinely impossible"
+    render:
+      en: "impossible"
+      fa: "ممنوع"
+      ar: "الممتنع"
+      fr: "impossible"
+      es: "imposible"
+      pt: "impossível"
+      ru: "невозможный"
+      zh: "不可能的 (impossible)"
+      hi: "असंभव (impossible)"
+      ur: "ناممکن"
+
+  # -- Qur'an / Qur'anic citation ----------------------------------------
+  - source: القرآن
+    kind: title
+    variants: [قرآن, القرآن الكريم, قرآن کریم, القرآن الکریم]
+    note: "always capitalised in target languages; the book also writes the phrase in full"
+    render:
+      en: "the Holy Qur'an"
+      fa: "قرآن کریم"
+      ar: "القرآن"
+      fr: "le Saint Coran"
+      es: "el Sagrado Corán"
+      pt: "o Sagrado Alcorão"
+      ru: "Священный Коран"
+      zh: "古兰经 (the Holy Qur'an)"
+      hi: "पवित्र क़ुरान (the Holy Qur'an)"
+      ur: "قرآن کریم"
+
+  - source: آیه
+    kind: concept
+    note: "a Qur'anic verse"
+    render:
+      en: "verse"
+      fa: "آیه"
+      ar: "آیه"
+      fr: "verset"
+      es: "versículo"
+      pt: "versículo"
+      ru: "аят"
+      zh: "经文 (verse)"
+      hi: "आयत (verse)"
+      ur: "آیت"
+
+  # -- hadith terminology --------------------------------------------------
+  - source: حدیث
+    kind: concept
+    note: "prophetic/imam report"
+    render:
+      en: "hadith"
+      fa: "حدیث"
+      ar: "حدیث"
+      fr: "hadith"
+      es: "hadiz"
+      pt: "hadith"
+      ru: "хадис"
+      zh: "圣训 (hadith)"
+      hi: "हदीस (hadith)"
+      ur: "حدیث"
+
+  - source: روایت
+    kind: concept
+    note: "a report/transmission (distinct from hadith)"
+    render:
+      en: "report"
+      fa: "روایت"
+      ar: "روایت"
+      fr: "récit"
+      es: "relato"
+      pt: "relato"
+      ru: "сообщение"
+      zh: "传述 (report)"
+      hi: "विवरण (report)"
+      ur: "روایت"
+
+  - source: سند
+    kind: concept
+    note: "transmission chain — keep as technical term"
+    render:
+      en: "isnad"
+      fa: "سند"
+      ar: "سند"
+      fr: "isnâd"
+      es: "isnad"
+      pt: "isnad"
+      ru: "иснад"
+      zh: "传述链 (isnad)"
+      hi: "इस्नाद (isnad)"
+      ur: "سند"
+
+  # -- formulae that must stay uniform -------------------------------------
+  - source: علیه السلام
+    kind: formula
+    note: "honorific for the Imams; keep as transliteration in Latin-script targets"
+    render:
+      en: "(peace be upon him)"
+      fa: "علیه السلام"
+      ar: "علیه السلام"
+      fr: "(paix sur lui)"
+      es: "(paz sea sobre él)"
+      pt: "(que a paz esteja sobre ele)"
+      ru: "(мир ему)"
+      zh: "(愿主赐他平安)"
+      hi: "(उन पर शांति हो)"
+      ur: "(علیہ السلام)"
+
+  - source: صلی الله علیه و آله
+    kind: formula
+    note: "honorific for the Prophet"
+    render:
+      en: "(peace and blessings be upon him and his family)"
+      fa: "صلی الله علیه و آله"
+      ar: "صلی الله علیه و آله"
+      fr: "(paix et bénédictions sur lui et les siens)"
+      es: "(paz y bendiciones sobre él y los suyos)"
+      pt: "(paz e bênçãos sobre ele e os seus)"
+      ru: "(мир ему и его семье)"
+      zh: "(愿主福安之及其家属)"
+      hi: "(उन पर और उनके परिवार पर शांति और आशीर्वाद)"
+      ur: "(صلی اللہ علیہ و آلہ)"
+
+  - source: رضی الله عنه
+    kind: formula
+    render:
+      en: "(may God be pleased with him)"
+      fa: "رضی الله عنه"
+      ar: "رضی الله عنه"
+      fr: "(que Dieu soit satisfait de lui)"
+      es: "(que Dios esté complacido con él)"
+      pt: "(que Deus esteja contente com ele)"
+      ru: "(да будет доволен им Бог)"
+      zh: "(愿主喜悦他)"
+      hi: "(अल्लाह उनसे प्रसन्न हों)"
+      ur: "(رضی اللہ عنہ)"
+
+  - source: بسم الله الرحمن الرحیم
+    kind: refrain
+    note: "basmalah — always at the start of a surah / chapter"
+    render:
+      en: "In the name of God, the Most Gracious, the Most Merciful"
+      fa: "بسم الله الرحمن الرحیم"
+      ar: "بسم الله الرحمن الرحیم"
+      fr: "Au nom de Dieu, le Tout Miséricordieux, le Très Miséricordieux"
+      es: "En el nombre de Dios, el Misericordioso, el Compasivo"
+      pt: "Em nome de Deus, o Clemente, o Misericordioso"
+      ru: "Во имя Бога, Милостивого, Милосердного"
+      zh: "奉至仁至慈的真主之名"
+      hi: "परमेश्वर के नाम से, अति कृपालु, अति दयालु"
+      ur: "بسم اللہ الرحمن الرحیم"
+
+  # -- author / narrator names (transliteration must be uniform) -----------
+  - source: الصدوق
+    kind: name
+    note: "author of al-Tawhid and other works — full name: Muhammad ibn Babawayh al-Saduq"
+    variants: [محمد بن بابویه, شیخ صدوق]
+    render:
+      en: "al-Saduq"
+      fa: "صدوق"
+      ar: "الصدوق"
+      fr: "as-Sadûq"
+      es: "as-Saduq"
+      pt: "as-Saduq"
+      ru: "ас-Садук"
+      zh: "萨杜格 (al-Saduq)"
+      hi: "अस-सदूक़ (al-Saduq)"
+      ur: "صدوق"
+
+  - source: علی بن بابویه
+    kind: name
+    variants: [ابن بابویه]
+    render:
+      en: "Ali ibn Babawayh"
+      fa: "علی بن بابویه"
+      ar: "علی بن بابویه"
+      fr: "Ali ibn Bâbawayh"
+      es: "Ali ibn Bābawayh"
+      pt: "Ali ibn Bābawayh"
+      ru: "Али ибн Бабавайх"
+      zh: "阿里·伊本·巴巴瓦伊 (Ali ibn Babawayh)"
+      hi: "अली इब्न बाबवायह (Ali ibn Babawayh)"
+      ur: "علی بن بابویہ"
+
+  - source: شیخ کلینی
+    kind: name
+    variants: [الکلینی, محمد بن یعقوب]
+    render:
+      en: "al-Kulayni"
+      fa: "کلینی"
+      ar: "الکلینی"
+      fr: "as-Kulaynî"
+      es: "al-Kulayni"
+      pt: "al-Kulayni"
+      ru: "аль-Кулейни"
+      zh: "库莱尼 (al-Kulayni)"
+      hi: "अल-कुलैनी (al-Kulayni)"
+      ur: "کلینی"
+
+  - source: شیخ طوسی
+    kind: name
+    variants: [الطوسی, محمد بن حسن الطوسی]
+    render:
+      en: "al-Tusi"
+      fa: "طوسی"
+      ar: "الطوسی"
+      fr: "at-Tûsî"
+      es: "al-Tusi"
+      pt: "al-Tusi"
+      ru: "ат-Туси"
+      zh: "图西 (al-Tusi)"
+      hi: "अत-तूसी (al-Tusi)"
+      ur: "طوسی"
+
+  - source: علامه مجلسی
+    kind: name
+    variants: [المجلسی, محمدباقر مجلسی]
+    render:
+      en: "al-Majlisi"
+      fa: "مجلسی"
+      ar: "المجلسی"
+      fr: "al-Majlisî"
+      es: "al-Majlisi"
+      pt: "al-Majlisi"
+      ru: "аль-Маджлиси"
+      zh: "马吉西 (al-Majlisi)"
+      hi: "अल-मजलिसी (al-Majlisi)"
+      ur: "مجلسی"
+
+  # -- the collection's own framing ----------------------------------------
+  - source: اهل بیت
+    kind: concept
+    note: "the Prophet's Household"
+    render:
+      en: "the Ahl al-Bayt (the Prophet's Household)"
+      fa: "اهل بیت"
+      ar: "اهل بیت"
+      fr: "les Ahl al-Bayt (la Famille du Prophète)"
+      es: "los Ahl al-Bayt (la Familia del Profeta)"
+      pt: "os Ahl al-Bayt (a Família do Profeta)"
+      ru: "ахль аль-бейт (семья Пророка)"
+      zh: "圣裔 (Ahl al-Bayt，先知之家)"
+      hi: "अहल-ए-बैत (पैगंबर का परिवार)"
+      ur: "اہلِ بیت"
+
+# ---------------------------------------------------------------------------
+# Cross-cutting translation policy (read by the translation prompt builder)
+# ---------------------------------------------------------------------------
+policy:
+  register: "formal, scholastic; preserve the source's rhetorical texture"
+  transliteration: "use the glossary form; otherwise ISO-style transliteration"
+  never_translate:
+    - "proper names of persons"
+    - "isnad (transmission chain) links"
+    - "Qur'anic verse numbers"
+  always_translate:
+    - "explanatory prose"
+    - "authorial commentary"
+  forbidden:
+    - "adding interpretation not present in the source"
+    - "softening or omitting contentious passages"
+    - "summarising"

@@ -1,0 +1,222 @@
+/* Eshia reference archive — site styles
+   Direction-aware: logical properties only (margin-inline-start etc.)
+   so one stylesheet serves both RTL and LTR. */
+
+/* ---- bundled OFL fonts (copied into public/fonts/ by build_site.py) ---- */
+@font-face {
+  font-family: "Amiri";
+  src: url("/fonts/Amiri-Regular.ttf") format("truetype");
+  font-weight: 400; font-display: swap;
+}
+@font-face {
+  font-family: "Amiri";
+  src: url("/fonts/Amiri-Bold.ttf") format("truetype");
+  font-weight: 700; font-display: swap;
+}
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("/fonts/Vazirmatn.ttf") format("truetype");
+  font-weight: 100 900; font-display: swap;
+}
+@font-face {
+  font-family: "Noto Serif";
+  src: url("/fonts/NotoSerif.ttf") format("truetype");
+  font-weight: 100 900; font-display: swap;
+}
+
+
+:root {
+  --bg: #fbfaf7;
+  --fg: #1c1b19;
+  --muted: #6b675f;
+  --line: #e3ded4;
+  --accent: #7a5c2e;
+  --accent-soft: #f3ece0;
+  --measure: 42rem;
+  --radius: 8px;
+}
+
+* { box-sizing: border-box; }
+
+html {
+  font-size: 17px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "Amiri", "Noto Naskh Arabic", "Vazirmatn", Georgia,
+               "Times New Roman", serif;
+  line-height: 1.9;
+}
+
+/* language-specific faces */
+body[data-lang="ar"] { font-family: "Amiri", "Noto Naskh Arabic", Georgia, serif; }
+body[data-lang="fa"] { font-family: "Vazirmatn", "Amiri", Tahoma, sans-serif; }
+body[data-lang="ur"] { font-family: "Amiri", "Noto Naskh Arabic", serif; }
+body[data-lang="en"], body[data-lang="fr"], body[data-lang="es"],
+body[data-lang="pt"], body[data-lang="ru"], body[data-lang="zh"],
+body[data-lang="hi"] { font-family: Georgia, "Noto Serif", "Times New Roman", serif; }
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+.skip {
+  position: absolute; inset-inline-start: -9999px;
+}
+.skip:focus { inset-inline-start: 0; padding: .5rem 1rem; background: #fff; z-index: 9; }
+
+/* ---------- top bar ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; flex-wrap: wrap; gap: .75rem; align-items: center;
+  padding: .6rem clamp(1rem, 4vw, 2rem);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-block-end: 1px solid var(--line);
+}
+.brand { font-weight: 700; font-size: 1rem; display: flex; gap: .5rem; align-items: baseline; }
+.brand a { color: var(--fg); }
+.badge {
+  font-size: .68rem; text-transform: uppercase; letter-spacing: .08em;
+  color: var(--accent); background: var(--accent-soft);
+  padding: .1rem .45rem; border-radius: 999px;
+  font-family: system-ui, sans-serif;
+}
+
+.search { position: relative; flex: 1 1 14rem; max-width: 26rem; margin-inline-start: auto; }
+.search input {
+  width: 100%; padding: .45rem .7rem;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: #fff; font: inherit; font-size: .92rem;
+}
+.search input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.results {
+  position: absolute; inset-inline: 0; top: calc(100% + .35rem);
+  background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 8px 30px rgb(0 0 0 / .1);
+  max-height: 60vh; overflow: auto; padding: .35rem;
+}
+.results a { display: block; padding: .5rem .6rem; border-radius: 6px; color: var(--fg); }
+.results a:hover { background: var(--accent-soft); text-decoration: none; }
+.results .ch { display: block; font-size: .78rem; color: var(--muted); }
+.results .sn { display: block; font-size: .88rem; }
+.results .none { padding: .5rem; color: var(--muted); margin: 0; }
+
+.langs { display: flex; gap: .35rem; font-family: system-ui, sans-serif; font-size: .8rem; }
+.langs a {
+  padding: .2rem .5rem; border-radius: 999px;
+  border: 1px solid var(--line); color: var(--muted);
+}
+.langs a.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.langs a:hover { text-decoration: none; border-color: var(--accent); }
+
+/* ---------- shell ---------- */
+.shell {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  gap: clamp(1rem, 3vw, 3rem);
+  max-width: 76rem; margin-inline: auto;
+  padding: 1.5rem clamp(1rem, 4vw, 2rem) 4rem;
+}
+@media (max-width: 860px) {
+  .shell { grid-template-columns: 1fr; }
+}
+
+/* ---------- toc ---------- */
+.toc {
+  font-size: .9rem; position: sticky; top: 4.2rem;
+  max-height: calc(100vh - 6rem); overflow: auto;
+  border-inline-end: 1px solid var(--line);
+  padding-inline-end: 1rem;
+}
+.toc h2 {
+  font-size: .74rem; text-transform: uppercase; letter-spacing: .1em;
+  color: var(--muted); margin: 0 0 .6rem;
+  font-family: system-ui, sans-serif;
+}
+.toc ol { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 0 0 .1rem; }
+.toc a {
+  display: block; padding: .3rem .5rem; border-radius: 6px;
+  color: var(--fg); line-height: 1.5;
+}
+.toc a:hover { background: var(--accent-soft); text-decoration: none; }
+.toc a.on { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+
+.toc-toggle {
+  display: none; position: fixed; inset-block-end: 1rem; inset-inline-end: 1rem;
+  z-index: 30; width: 3rem; height: 3rem; border-radius: 50%;
+  border: 1px solid var(--line); background: #fff; font-size: 1.2rem;
+  box-shadow: 0 4px 16px rgb(0 0 0 / .12);
+}
+@media (max-width: 860px) {
+  .toc-toggle { display: block; }
+  .toc {
+    position: fixed; inset: 0; z-index: 40; background: var(--bg);
+    padding: 4rem 1.5rem; border: 0; display: none;
+  }
+  .toc.open { display: block; }
+}
+
+/* ---------- page ---------- */
+.page { max-width: var(--measure); min-width: 0; }
+
+.page h1 {
+  font-size: clamp(1.6rem, 4vw, 2.3rem); line-height: 1.4;
+  margin: 1rem 0 1.5rem; text-align: center;
+}
+.page h2 { font-size: 1.25rem; margin: 2.5rem 0 1rem; }
+.page h3 { font-size: 1.05rem; margin: 2rem 0 .75rem; }
+
+.page p { margin: 0 0 1.1rem; text-align: justify; }
+
+/* original print page number, kept so citations match the source edition */
+.page-num {
+  display: block; font-size: .72rem; color: var(--muted);
+  font-family: system-ui, sans-serif;
+  border-block-start: 1px dashed var(--line);
+  margin-block: 1.5rem; padding-block-start: .3rem;
+}
+
+.sep { text-align: center; color: var(--accent); margin: 1.2rem 0; user-select: none; }
+
+.footnotes { margin-block-start: 2.5rem; padding-block-start: 1rem; border-block-start: 1px solid var(--line); font-size: .88rem; }
+.footnotes li { margin-block-end: .5rem; }
+
+sup a { color: var(--accent); text-decoration: none; padding-inline: .1em; }
+
+.chapter-nav {
+  display: flex; justify-content: space-between; gap: 1rem;
+  margin-block-start: 3rem; padding-block-start: 1.5rem;
+  border-block-start: 1px solid var(--line);
+  font-family: system-ui, sans-serif; font-size: .88rem;
+}
+
+/* ---------- footer notice ---------- */
+.notice {
+  border-block-start: 1px solid var(--line);
+  background: var(--accent-soft);
+  padding: 1.25rem clamp(1rem, 4vw, 2rem);
+  font-size: .86rem; color: #4a453c;
+}
+.notice p { margin: 0 0 .4rem; max-width: 60rem; margin-inline: auto; }
+.notice .fine { font-size: .78rem; color: var(--muted); }
+
+/* ---------- index page ---------- */
+.card-grid {
+  display: grid; gap: .75rem;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  list-style: none; padding: 0; margin: 1.5rem 0;
+}
+.card {
+  display: block; padding: .9rem 1rem;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: #fff; color: var(--fg);
+}
+.card:hover { border-color: var(--accent); text-decoration: none; }
+.card .n { display: block; font-size: .78rem; color: var(--muted); }
+
+.lede { color: var(--muted); font-size: .95rem; }

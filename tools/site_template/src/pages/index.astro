@@ -1,0 +1,30 @@
+---
+// Root: hand off to the visitor's preferred language we have content for.
+// The decision is made client-side (navigator.languages) because this page
+// is statically rendered at build time.
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Eshia reference archive</title>
+    <meta http-equiv="refresh" content="0;url=/ar/" />
+    <script is:inline>
+      (function () {
+        var order = ['ar', 'fa', 'en', 'fr', 'es', 'pt', 'ru', 'zh', 'hi', 'ur'];
+        var langs = navigator.languages || [navigator.language || 'ar'];
+        var hit = null;
+        for (var i = 0; i < order.length && !hit; i++) {
+          for (var j = 0; j < langs.length; j++) {
+            if (langs[j] && langs[j].indexOf(order[i]) === 0) { hit = order[i]; break; }
+          }
+        }
+        location.replace('/' + (hit || 'ar') + '/');
+      })();
+    </script>
+  </head>
+  <body>
+    <p><a href="/ar/">Enter →</a></p>
+  </body>
+</html>

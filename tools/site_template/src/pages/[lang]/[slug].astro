@@ -1,0 +1,126 @@
+---
+import Base from '../../layouts/Base.astro';
+import {
+  books, tocOf, chapterSlug, availableLanguages, isRtl, LANG_LABELS,
+} from '../../lib/books';
+import { renderParagraph, escapeHtml } from '../../lib/render';
+
+export function getStaticPaths() {
+  const out: Array<{ params: { lang: string; slug: string } }> = [];
+  for (const [lang, book] of Object.entries(books)) {
+    book.chapters.forEach((ch, i) => {
+      out.push({ params: { lang, slug: chapterSlug(ch, i) } });
+    });
+  }
+  return out;
+}
+
+const { lang, slug } = Astro.params;
+const book = books[lang!];
+const toc = tocOf(book);
+const idx = toc.findIndex((c) => c.slug === slug);
+const chapter = book.chapters[idx];
+const prev = idx > 0 ? toc[idx - 1] : null;
+const next = idx < toc.length - 1 ? toc[idx + 1] : null;
+const languages = availableLanguages();
+---
+
+<Base
+  title={`${chapter.title || book.slug} — ${book.slug}`}
+  lang={lang!}
+  dir={isRtl(lang!) ? 'rtl' : 'ltr'}
+  toc={toc}
+  activeSlug={slug}
+  languages={languages}
+  bookTitle={toc[0]?.title ?? book.slug}
+  description={chapter.title}
+>
+  <article>
+    <h1 id="top">{chapter.title || '—'}</h1>
+
+    {chapter.blocks.map((blk) => {
+      switch (blk.type) {
+        case 'page':
+          // original print page number, kept so citations match the source
+          return <span class="page-num">{`p. ${blk.n}`}</span>;
+
+        case 'h':
+          return <h2>{blk.text}</h2>;
+
+        case 'hr':
+          return <p class="sep" aria-hidden="true">٭</p>;
+
+        case 'image':
+          return blk.media ? (
+            <p>
+              <img
+                src={`/media/${blk.media.split('/').pop()}`}
+                alt={blk.alt ?? ''}
+                loading="lazy"
+              />
+            </p>
+          ) : (
+            <p class="lede">[{blk.alt}]</p>
+          );
+
+        case 'p': {
+          const { html, footnotes } = renderParagraph(blk);
+          if (!html.trim()) return null;
+          return (
+            <>
+              <p set:html={html} />
+              {footnotes.length > 0 && (
+                <ul class="footnotes" hidden data-fn-list>
+                  {footnotes.map((f) => (
+                    <li id={`fn-${f.ref}`}>
+                      <sup>{f.ref}</sup> {f.text}
+                      {' '}
+                      <a href={`#fnref-${f.ref}`}>↩</a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          );
+        }
+        default:
+          return null;
+      }
+    })}
+
+    {/* footnotes are listed once, at the end of the chapter */}
+    <style is:global>
+      .footnotes[hidden] { display: none !important; }
+    </style>
+
+    <nav class="chapter-nav">
+      {prev ? <a href={`/${lang}/${prev.slug}/`}>← {prev.title}</a> : <span />}
+      <a href={`/${lang}/`}>↑ contents</a>
+      {next ? <a href={`/${lang}/${next.slug}/`}>{next.title} →</a> : <span />}
+    </nav>
+  </article>
+
+  <script is:inline>
+    // Move the per-paragraph footnote lists into one block at the end of the
+    // chapter, keeping the markers in the body clickable.
+    (function () {
+      const lists = document.querySelectorAll('[data-fn-list]');
+      if (!lists.length) return;
+      const box = document.createElement('div');
+      box.className = 'footnotes';
+      box.innerHTML = '<h2>Notes</h2>';
+      const seen = new Set();
+      lists.forEach((ul) => {
+        ul.removeAttribute('hidden');
+        ul.querySelectorAll('li').forEach((li) => {
+          if (seen.has(li.id)) return;
+          seen.add(li.id);
+          box.appendChild(li);
+        });
+        ul.remove();
+      });
+      const art = document.querySelector('article .chapter-nav');
+      if (art) art.parentNode.insertBefore(box, art);
+    })();
+  </script>
+</Base>
