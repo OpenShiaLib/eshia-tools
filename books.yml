@@ -1,0 +1,402 @@
+# Auto-generated catalog — do not edit by hand.
+# Regenerate via tools/build_catalog.py (future).
+
+- slug: tahdhib-al-ahkam
+  source_id: 378
+  title_en: "Tahdhib al-Ahkam"
+  title_original: "تهذيب الاحكام"
+  author: "محمد بن حسن شیخ طوسی ( شیخ الطائفه )"
+  language: "ar"
+  volumes: 10
+
+- slug: jalal-al-uyun-674
+  source_id: 674
+  title_en: "Jalal al-Uyun"
+  title_original: "جلاء العیون"
+  author: "محمدباقر بن محمدتقی علامه مجلسی"
+  language: "fa"
+  volumes: 1
+
+- slug: tawhid-mufazzal
+  source_id: 704
+  title_en: "Tawhid Mufazzal"
+  title_original: "توحيد مفضل ، ترجمه علامه مجلسی"
+  author: "محمدباقر بن محمدتقی علامه مجلسی"
+  language: "fa"
+  volumes: 1
+
+- slug: quran-karim
+  source_id: 925
+  title_en: "Al-Quran al-Karim"
+  title_original: "قرآن كريم"
+  author: "جمعی از نویسندگان"
+  language: "fa"
+  volumes: 1
+
+- slug: bahar-al-anvar
+  source_id: 939
+  title_en: "Bahar al-Anvar"
+  title_original: "بحار الأنوار الجامعة لدرر أخبار الأئمة الأطهار"
+  author: "محمدباقر بن محمدتقی علامه مجلسی"
+  language: "ar"
+  volumes: 111
+
+- slug: al-kafi
+  source_id: 2153
+  title_en: "Al-Kafi"
+  title_original: "الكافي"
+  author: "محمد بن یعقوب شیخ كلینی"
+  language: "ar"
+  volumes: 9
+
+- slug: amali-al-tusi
+  source_id: 2383
+  title_en: "Amali al-Tusi"
+  title_original: "امالي الطوسي"
+  author: "محمد بن حسن شیخ طوسی ( شیخ الطائفه )"
+  language: "ar"
+  volumes: 1
+
+- slug: amali-al-mufid
+  source_id: 2384
+  title_en: "Amali al-Mufid"
+  title_original: "امالي المفيد"
+  author: "محمد بن  محمد بن نعمان شیخ مفید"
+  language: "ar"
+  volumes: 1
+
+- slug: al-tawhid
+  source_id: 2403
+  title_en: "Al-Tawhid"
+  title_original: "التوحيد"
+  author: "محمد بن علی بن بابویه شیخ صدوق"
+  language: "ar"
+  volumes: 1
+
+- slug: kamil-al-ziyarat
+  source_id: 2418
+  title_en: "Kamil al-Ziyarat"
+  title_original: "کامل الزیارات"
+  author: "ابوالقاسم جعفربن محمد بن قولویه"
+  language: "ar"
+  volumes: 1
+
+- slug: hayat-al-qulub
+  source_id: 2438
+  title_en: "Hayat al-Qulub"
+  title_original: "حیوة القلوب (حیات القلوب) تاریخ پیامبران و بعضی از قصه های قرآن"
+  author: "محمدباقر بن محمدتقی علامه مجلسی"
+  language: "fa"
+  volumes: 1
+
+- slug: haqq-al-yaqin
+  source_id: 2439
+  title_en: "Haqq al-Yaqin"
+  title_original: "حق الیقین"
+  author: "محمدباقر بن محمدتقی علامه مجلسی"
+  language: "fa"
+  volumes: 1
+
+- slug: al-luhuf
+  source_id: 2457
+  title_en: "Al-Luhuf"
+  title_original: "اللهوف علی قتلی الطفوف : یا آهی سوزان بر مزار شهیدان"
+  author: "سید رضی الدین علی بن موسی بن طاووس ابن طاووس"
+  language: "ar"
+  volumes: 1
+
+- slug: al-muqni
+  source_id: 2469
+  title_en: "Al-Muqni"
+  title_original: "المقنعه"
+  author: "محمد بن  محمد بن نعمان شیخ مفید"
+  language: "ar"
+  volumes: 1
+
+- slug: masar-al-shia
+  source_id: 2606
+  title_en: "Masar al-Shia"
+  title_original: "مسار الشیعة في مختصر تواریخ الشریعة"
+  author: "محمد بن  محمد بن نعمان شیخ مفید"
+  language: "ar"
+  volumes: 1
+
+- slug: misbah-al-mutahajjad
+  source_id: 2612
+  title_en: "Misbah al-Mutahajjad"
+  title_original: "مصباح المتهجد"
+  author: "محمد بن حسن شیخ طوسی ( شیخ الطائفه )"
+  language: "ar"
+  volumes: 1
+
+- slug: nahj-al-balagha
+  source_id: 2621
+  title_en: "Nahj al-Balagha"
+  title_original: "نهج البلاغه"
+  author: "جمعی از راویان"
+  language: "ar"
+  volumes: 1
+
+- slug: al-istibsar
+  source_id: 2628
+  title_en: "Al-Istibsar"
+  title_original: "الاستبصار"
+  author: "محمد بن حسن شیخ طوسی ( شیخ الطائفه )"
+  language: "ar"
+  volumes: 4
+
+- slug: mustadrik-al-wasail
+  source_id: 2652
+  title_en: "Mustadrik al-Wasail"
+  title_original: "مستدرك الوسائل"
+  author: "میرزا حسین محدث نوری"
+  language: "ar"
+  volumes: 30
+
+- slug: al-burhan-fi-tafsir-al-quran
+  source_id: 2694
+  title_en: "Al-Burhan fi Tafsir al-Quran"
+  title_original: "البرهان في تفسير القرآن"
+  author: "هاشم بن سلیمان بحرانی"
+  language: "ar"
+  volumes: 5
+
+- slug: aqaid-al-majlisi
+  source_id: 3119
+  title_en: "Aqaid al-Majlisi"
+  title_original: "اعتقادات علامه مجلسي ( رضوان الله عليه ) - مناهج الحق و النجاه"
+  author: "محمدباقر بن محمدتقی علامه مجلسی"
+  language: "fa"
+  volumes: 1
+
+- slug: mishkat-al-anwar
+  source_id: 3537
+  title_en: "Mishkat al-Anwar"
+  title_original: "مشكاه الانوار مجلسي"
+  author: "محمدباقر بن محمدتقی علامه مجلسی"
+  language: "fa"
+  volumes: 1
+
+- slug: sharh-khutbat-al-tawhid
+  source_id: 6124
+  title_en: "Sharh Khutbat al-Tawhid"
+  title_original: "شرح خطبه توحيديه"
+  author: "محمدباقربن محمدتقي مجلسي"
+  language: "fa"
+  volumes: 1
+
+- slug: abaqat-al-anvar
+  source_id: 8275
+  title_en: "Abaqat al-Anvar"
+  title_original: "عبقات الانوار في امامه الائمه الاطهار"
+  author: "حامدحسین موسوی نیشابوری هندی لكهنوی"
+  language: "fa"
+  volumes: 1
+
+- slug: khatimat-al-mustadrik
+  source_id: 9010
+  title_en: "Khatimat al-Mustadrik"
+  title_original: "خاتمه مستدرك الوسائل"
+  author: "میرزا حسین محدث نوری"
+  language: "ar"
+  volumes: 9
+
+- slug: jam-al-saadat
+  source_id: 9019
+  title_en: "Jam al-Saadat"
+  title_original: "جامع السعادات"
+  author: "ملا محمد مهدی نراقی"
+  language: "ar"
+  volumes: 3
+
+- slug: al-mazar
+  source_id: 9438
+  title_en: "Al-Mazar"
+  title_original: "المزار"
+  author: "شمس الدین محمد بن مكی شهید اول"
+  language: "ar"
+  volumes: 1
+
+- slug: al-ghadir
+  source_id: 9638
+  title_en: "Al-Ghadir"
+  title_original: "الغدير"
+  author: "عبدالحسین امینی ( علامه امینی )"
+  language: "ar"
+  volumes: 12
+
+- slug: wasail-al-shia
+  source_id: 10384
+  title_en: "Wasail al-Shia"
+  title_original: "وسائل الشيعه الي تحصيل مسائل الشريعه"
+  author: "محمد بن حسن حر عاملی"
+  language: "ar"
+  volumes: 31
+
+- slug: al-sahifa-al-sajjadiya
+  source_id: 10648
+  title_en: "Al-Sahifa al-Sajjadiya"
+  title_original: "الصحيفة السجادية الكاملة من أدعیة الإمام زین العابدین عليه السلام"
+  author: "جمعی از راویان"
+  language: "ar"
+  volumes: 1
+
+- slug: tohfat-al-zair
+  source_id: 11238
+  title_en: "Tohfat al-Zair"
+  title_original: "تحفه الزائر"
+  author: "محمدباقر بن محمدتقی علامه مجلسی"
+  language: "fa"
+  volumes: 1
+
+- slug: tohf-al-aqul
+  source_id: 11705
+  title_en: "Tohf al-Aqul"
+  title_original: "تحف العقول عن آل الرسول صلي الله عليه و آله"
+  author: "الحسن بن علي ابن شعبة الحراني"
+  language: "ar"
+  volumes: 1
+
+- slug: mafatih-al-jinan
+  source_id: 13721
+  title_en: "Mafatih al-Jinan"
+  title_original: "مفاتيح الجنان و تعليقات جديدة"
+  author: "عباس قمی"
+  language: "ar"
+  volumes: 1
+
+- slug: hilyat-al-muttaqin
+  source_id: 13906
+  title_en: "Hilyat al-Muttaqin"
+  title_original: "حليه المتقين"
+  author: "محمدباقر بن محمدتقی علامه مجلسی"
+  language: "fa"
+  volumes: 1
+
+- slug: shabhaye-pishavar
+  source_id: 14141
+  title_en: "Shabhaye Pishavar"
+  title_original: "شبهاي پيشاور"
+  author: "سلطان الواعظین شیرازی"
+  language: "fa"
+  volumes: 3
+
+- slug: al-lumaa-al-dimashqiya
+  source_id: 15104
+  title_en: "Al-Lumaa al-Dimashqiya"
+  title_original: "اللمعة الدمشقية"
+  author: "شمس الدین محمد بن مكی شهید اول"
+  language: "ar"
+  volumes: 1
+
+- slug: kashf-al-murad
+  source_id: 15434
+  title_en: "Kashf al-Murad"
+  title_original: "كشف المراد في شرح تجريد الاعتقاد"
+  author: "محمد بن محمد بن حسن خواجه نصیرالدین طوسی"
+  language: "ar"
+  volumes: 1
+
+- slug: ayn-al-hayat
+  source_id: 15653
+  title_en: "Ayn al-Hayat"
+  title_original: "عين الحيات"
+  author: "محمدباقر بن محمدتقی علامه مجلسی"
+  language: "fa"
+  volumes: 1
+
+- slug: tafsir-ahl-al-bayt
+  source_id: 15823
+  title_en: "Tafsir Ahl al-Bayt"
+  title_original: "تفسير اهل البيت عليهم السلام"
+  author: "نجاح الطائی"
+  language: "ar"
+  volumes: 25
+
+- slug: al-udda-fi-usul-al-fiqh
+  source_id: 15918
+  title_en: "Al-Udda fi Usul al-Fiqh"
+  title_original: "العده  في  اصول  الفقه"
+  author: "محمد بن حسن شیخ طوسی ( شیخ الطائفه )"
+  language: "ar"
+  volumes: 1
+
+- slug: kashf-al-ghumma
+  source_id: 16214
+  title_en: "Kashf al-Ghumma"
+  title_original: "كشف الغمه في معرفه الائمه ( عليه السلام )"
+  author: "علی بن عیسی اربلی"
+  language: "ar"
+  volumes: 4
+
+- slug: mikyal-al-makarim
+  source_id: 17661
+  title_en: "Mikyal al-Makarim"
+  title_original: "مكيال المكارم في فوائد الدعاء للقائم ( عجل الله فرجه الشريف )"
+  author: "محمد تقی موسوی اصفهانی (فقیه احمد آبادی)"
+  language: "ar"
+  volumes: 1
+
+- slug: al-ihtijaj
+  source_id: 17932
+  title_en: "Al-Ihtijaj"
+  title_original: "الإحتجاج"
+  author: "ابومنصور احمد بن علی طبرسی ( صاحب احتجاج )"
+  language: "ar"
+  volumes: 2
+
+- slug: al-irshad
+  source_id: 18555
+  title_en: "Al-Irshad"
+  title_original: "الإرش‍اد ف‍ي م‍ع‍رف‍ة ح‍ج‍ج‌ ال‍ل‍ه‌ ع‍ل‍ی‌ ال‍ع‍ب‍اد"
+  author: "محمد بن  محمد بن نعمان شیخ مفید"
+  language: "ar"
+  volumes: 2
+
+- slug: kamal-al-din
+  source_id: 18567
+  title_en: "Kamal al-Din"
+  title_original: "كمال الدين و تمام النعمة"
+  author: "محمد بن علی بن بابویه شیخ صدوق"
+  language: "ar"
+  volumes: 2
+
+- slug: jalal-al-uyun-18747
+  source_id: 18747
+  title_en: "Jalal al-Uyun (with Maqtal)"
+  title_original: "جلاء العیون تاریخ چهارده معصوم علیهم السلام و مقتل سيد الشهداء علیه السلام"
+  author: "محمدباقر بن محمدتقی علامه مجلسی"
+  language: "fa"
+  volumes: 1
+
+- slug: tazkirat-al-aaimma
+  source_id: 19099
+  title_en: "Tazkirat al-Aaimma"
+  title_original: "تذکرة الائمة معصومین علیهم السلام"
+  author: "محمدباقر بن محمدتقی علامه مجلسی"
+  language: "fa"
+  volumes: 1
+
+- slug: maqasid-ali
+  source_id: 19337
+  title_en: "Maqasid Ali"
+  title_original: "مقاصد علیه در بیان مراد چهار آیه از قرآن کریم"
+  author: "عبدالحسین امینی ( علامه امینی )"
+  language: "fa"
+  volumes: 1
+
+- slug: man-la-yahduruh-al-faqih
+  source_id: 19340
+  title_en: "Man La Yahduruh al-Faqih"
+  title_original: "من لا يحضره الفقيه"
+  author: "محمد بن علی بن بابویه شیخ صدوق"
+  language: "ar"
+  volumes: 4
+
+- slug: hikmat-shahadat-sayyid-al-shuhada
+  source_id: 19415
+  title_en: "Hikmat Shahadat Sayyid al-Shuhada"
+  title_original: "حکمت شهادت سيد الشهداء علیه السلام"
+  author: "محمدباقر بن محمدتقی علامه مجلسی"
+  language: "fa"
+  volumes: 1
