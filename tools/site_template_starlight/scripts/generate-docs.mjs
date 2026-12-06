@@ -1,0 +1,304 @@
+// generate-docs.mjs — content/<lang>/book.json  ->  src/content/docs/<lang>/*.md
+//
+// This is a CONVERTER, not a second source of truth. Everything it writes is
+// derived; delete the folder and re-run and you get the same files back.
+//
+// Rules (see SCHEMA.md):
+//   * chapter order comes from the array order and is written to `order`
+//   * text is emitted verbatim — only Markdown metacharacters are escaped
+//   * page markers stay citation anchors, they are never dropped
+//   * footnote markers (N) become real Markdown footnotes when a body exists
+//
+// Env:
+//   ESHIA_REPO   path to the book repository (content/ lives inside it)
+
+import {
+  readFileSync, writeFileSync, mkdirSync, rmSync, existsSync,
+  copyFileSync, readdirSync,
+} from 'node:fs';
+import { join, dirname } from 'node:path';
+
+const repo = process.env.ESHIA_REPO;
+if (!repo) {
+  console.error('[generate-docs] ESHIA_REPO is not set');
+  process.exit(1);
+}
+
+const SRC = join(repo, 'content');
+const OUT = 'src/content/docs';
+const PUBLIC_DL = 'public/downloads';
+
+// ---------------------------------------------------------------- helpers
+
+/** Escape everything that could make Markdown reinterpret prose. */
+function md(s) {
+  return String(s ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/([`*_[\]<>#])/g, '\\$1')
+    .replace(/^([+\-]|\d+\.)(\s)/g, '\\$1$2')   // list markers at line start
+    .replace(/!(?=\[)/g, '\\!')                 // image syntax
+    .replace(/^(\s*)---\s*$/gm, '$1---');       // keep hr only where we put it
+}
+
+/** Escapes only what breaks a single line, for frontmatter titles. */
+function mdInline(s) {
+  return String(s ?? '').replace(/([\\"])/g, '\\$1');
+}
+
+// Footnote ids are per-chapter and assigned in document order. The source
+// restarts numbering in every section (1, 2, 3 …), so keying on the printed
+// ref would merge unrelated notes: a chapter with 49 references ended up with
+// only 11 definitions and 38 of them pointed at the wrong text.
+let noteSeq = 0;
+const nextNoteId = () => `f${++noteSeq}`;
+
+function renderChapter(ch, index) {
+  const lines = [];
+  const notes = [];   // {uid, text}
+  noteSeq = 0;
+
+  lines.push('---');
+  lines.push(`title: "${mdInline(ch.title || '—')}"`);
+  lines.push(`order: ${index + 1}`);
+  lines.push(`description: "${mdInline((ch.title || '').slice(0, 140))}"`);
+  lines.push('---');
+  lines.push('');
+
+  // Notes attached to the heading itself (verse references). They get ids
+  // from the same running counter as body footnotes so a heading note and a
+  // body note can never collide.
+  for (const f of ch.footnotes || []) {
+    notes.push({ uid: `f${nextNoteId()}`, text: f.text });
+  }
+
+  for (const b of ch.blocks || []) {
+    switch (b.type) {
+      case 'page': {
+        // citation anchor: keeps the link to the printed edition
+        lines.push(`<span class="eshia-page" id="p${b.n}" data-page="${b.n}">${b.n}</span>`);
+        lines.push('');
+        break;
+      }
+      case 'h': {
+        const t = (b.text || '').trim();
+        if (!t) break;
+        // Starlight prints the chapter title from frontmatter; repeating it
+        // as a heading would show the same words twice.
+        if (ch.title && t === ch.title.trim()) break;
+        lines.push(`## ${md(t)}`);
+        lines.push('');
+        break;
+      }
+      case 'hr': {
+        lines.push('');
+        lines.push('* * *');
+        lines.push('');
+        break;
+      }
+      case 'image': {
+        lines.push(`*[${md(b.alt || 'image')}]*`);
+        lines.push('');
+        break;
+      }
+      case 'p': {
+        if (!b.text?.trim()) break;
+        let text = md(b.text);
+        // Map this block's printed ref numbers to fresh unique ids, then
+        // rewrite only the markers that have a body behind them.
+        const table = new Map();
+        for (const f of b.footnotes || []) {
+          const uid = nextNoteId();
+          table.set(String(f.ref), uid);
+          notes.push({ uid, text: f.text });
+        }
+        text = text.replace(/\((\d{1,3})\)/g, (m, ref) =>
+          table.has(ref) ? `[^${table.get(ref)}]` : m);
+        lines.push(text);
+        lines.push('');
+        break;
+      }
+      default:
+        // unknown block: never drop it silently (SCHEMA.md §2)
+        console.warn(`[generate-docs] unknown block type: ${b.type}`);
+    }
+  }
+
+  // footnote definitions — one per note, at the end of the chapter
+  if (notes.length) {
+    for (const n of notes) lines.push(`[^${n.uid}]: ${md(n.text || '')}`);
+    lines.push('');
+  }
+
+  return lines.join('\n');
+}
+
+function renderIndex(lang, book, title) {
+  const chapters = book.chapters || [];
+  const hasDownloads =
+    existsSync(join(PUBLIC_DL, `${book.slug}-${lang}.epub`)) ||
+    existsSync(join(PUBLIC_DL, `${book.slug}-${lang}.pdf`));
+
+  // hero.actions must sit under `hero:` as its own key — YAML treats a
+  // block sequence as a map key otherwise.
+  const actions = [];
+  if (existsSync(join(PUBLIC_DL, `${book.slug}-${lang}.epub`))) {
+    actions.push(`    - text: دانلود EPUB
+      link: /downloads/${book.slug}-${lang}.epub
+      icon: download`);
+  }
+  if (existsSync(join(PUBLIC_DL, `${book.slug}-${lang}.pdf`))) {
+    actions.push(`    - text: دانلود PDF
+      link: /downloads/${book.slug}-${lang}.pdf
+      icon: download`);
+  }
+  const actionsBlock = actions.length ? `  actions:\n${actions.join('\n')}` : '';
+
+  const list = chapters
+    .map((c, i) => `  - link: /${lang}/${String(i + 1).padStart(3, '0')}-${c.id}/\n    label: ${mdInline(c.title || c.id)}`)
+    .join('\n');
+
+  return `---
+title: "${mdInline(title)}"
+description: "Reference archive — publication is not endorsement."
+template: splash
+hero:
+  title: "${mdInline(title)}"
+  tagline: "${mdInline(`${chapters.length} فصل · ${book.stats?.pages ?? 0} صفحهٔ چاپی · ${book.stats?.footnotes ?? 0} پاورقی`)}"
+${actionsBlock}
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+**این متن صرفاً به‌عنوان مرجعِ پژوهشی منتشر شده است؛ انتشار آن به معنای تأیید یا توصیه نیست.**
+
+<CardGrid stagger>
+${chapters.slice(0, 12).map((c) => `  <Card title="${mdInline(c.title || c.id)}" icon="open-book">
+    [متن فصل](/${lang}/${String(chapters.indexOf(c) + 1).padStart(3, '0')}-${c.id}/)
+  </Card>`).join('\n')}
+</CardGrid>
+
+${list ? `<details>\n<summary>فهرست کامل (${chapters.length} فصل)</summary>\n\n${list}\n\n</details>` : ''}
+`;
+}
+
+
+// The standing notice page. Publication is not endorsement — required on
+// every published site (PURPOSE.md rule 3).
+const PURPOSE = {
+  ar: `---
+title: "هدف و قواعد"
+description: "انتشار رفرنس است، نه تأیید."
+---
+# هدف این مخزن
+
+این مجموعه یک **بایگانی رفرنس** از متن اصلی کتاب‌هایی است که مجوز نشر آزاد
+دارند، تا پژوهشگران بتوانند **واقعیت را از خود کتاب** بفهمند و نقل‌قول‌ها را
+راستی‌آزمایی کنند.
+
+## این متن چه نیست
+
+- **تأیید** محتوا، ادعاها یا استدلال‌های کتاب نیست.
+- **توصیه یا دعوت** دیگران به عمل یا به قبول باور نیست.
+- **قضاوت محتوایی** دربارهٔ مذهب، فرقه، جریان، شخص یا گروه نیست.
+- **سانسور**، حذف یا ویرایش معنایی متن نیست.
+- **وابستگی** به مؤلفان، راویان یا نهادهای منبع نیست.
+
+> **انتشار ≠ تأیید.** متن بدون هیچ دست‌زدنی بازتولید شده است.
+
+تفسیر و استفاده از متن بر عهدهٔ خواننده است. مطالب متعلق به دهه‌ها یا
+قرن‌های پیش است و باید در بافت تاریخی خوانده شود.
+`,
+  en: `---
+title: "Purpose & rules"
+description: "Publication is not endorsement."
+---
+# Purpose of this archive
+
+A **reference archive** of the original text of works whose publication
+licence is free, so researchers can **verify claims against the books
+themselves**.
+
+## What this is not
+
+- **Approval** of the content, claims or arguments.
+- **A recommendation or invitation** to act or to believe.
+- **A judgement** about any sect, school, stream or person.
+- **Censorship**, deletion, or semantic editing of the text.
+- **Affiliation** with the authors, narrators or source institutions.
+
+> **Publication is not endorsement.** The text is reproduced verbatim.
+
+Interpretation and use are the reader's responsibility. The material dates
+back decades or centuries and must be read in its historical context.
+`,
+};
+
+// ------------------------------------------------------------------ main
+
+if (existsSync(OUT)) rmSync(OUT, { recursive: true, force: true });
+mkdirSync(OUT, { recursive: true });
+mkdirSync(PUBLIC_DL, { recursive: true });
+
+const langs = [];
+for (const entry of ['ar', 'fa', 'en', 'fr', 'es', 'pt', 'ru', 'zh', 'hi', 'ur']) {
+  const p = join(SRC, entry, 'book.json');
+  if (!existsSync(p)) continue;
+  const book = JSON.parse(readFileSync(p, 'utf8'));
+  if (!Array.isArray(book.chapters) || !book.chapters.length) continue;
+  langs.push({ lang: entry, book });
+}
+
+if (!langs.length) {
+  console.error('[generate-docs] no content/*/book.json found under', SRC);
+  process.exit(1);
+}
+
+// Locales must be declared from what EXISTS. Declaring all ten up front makes
+// Starlight fall back to the default locale's content, so /ur/ would publish
+// the Arabic text labelled as Urdu.
+const META = {
+  ar: ['العربية', 'rtl'], fa: ['فارسی', 'rtl'], ur: ['اردو', 'rtl'],
+  en: ['English', 'ltr'], fr: ['Français', 'ltr'], es: ['Español', 'ltr'],
+  pt: ['Português', 'ltr'], ru: ['Русский', 'ltr'], zh: ['中文', 'ltr'],
+  hi: ['हिन्दी', 'ltr'],
+};
+mkdirSync('src/data', { recursive: true });
+writeFileSync(
+  'src/data/locales.json',
+  JSON.stringify(
+    { default: langs[0].lang, locales: Object.fromEntries(
+      langs.map(({ lang }) => [lang, { label: META[lang]?.[0] ?? lang.toUpperCase(),
+                                      dir: META[lang]?.[1] ?? 'ltr' }])) },
+    null, 2),
+  'utf8');
+console.log(`[generate-docs] locales: ${langs.map((l) => l.lang).join(', ')}`);
+
+for (const { lang, book } of langs) {
+  const dir = join(OUT, lang);
+  mkdirSync(dir, { recursive: true });
+
+  // Copy any built release artifacts so the site can offer downloads.
+  // Filenames carry a version suffix (…-ar-1.0.0.epub), so match by glob.
+  const wanted = { epub: join(repo, 'epub'), pdf: join(repo, 'pdf') };
+  for (const [ext, dir] of Object.entries(wanted)) {
+    if (!existsSync(dir)) continue;
+    const hit = readdirSync(dir)
+      .filter((f) => f.endsWith(`.${ext}`) && f.startsWith(`${book.slug}-${lang}`))
+      .sort()
+      .pop();
+    if (!hit) continue;
+    copyFileSync(join(dir, hit), join(PUBLIC_DL, `${book.slug}-${lang}.${ext}`));
+    console.log(`[generate-docs] ${lang}: download available -> ${hit}`);
+  }
+
+  const title = book.chapters.find((c) => c.title)?.title || book.slug;
+  writeFileSync(join(dir, 'index.md'), renderIndex(lang, book, title), 'utf8');
+  writeFileSync(join(dir, 'purpose.md'), PURPOSE[lang] || PURPOSE.en, 'utf8');
+
+  book.chapters.forEach((ch, i) => {
+    const slug = `${String(i + 1).padStart(3, '0')}-${ch.id}`;
+    writeFileSync(join(dir, `${slug}.md`), renderChapter(ch, i), 'utf8');
+  });
+
+  console.log(`[generate-docs] ${lang}: ${book.chapters.length} chapters -> ${dir}`);
+}

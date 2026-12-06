@@ -1,0 +1,214 @@
+# Eshia Clarification Dictionary — دایرهٔ شفاف‌سازی عبارات
+#
+# Purpose: give the AI (and any human editor) a FIXED answer to
+# "what does this cryptic string mean, and how should it read?" so nothing
+# is ever guessed. Loaded by tools/clarify.py and applied by
+# tools/preprocess.py; every hit is logged to content/<lang>/clarify.log.
+#
+# Companion to glossary/global.yml:
+#   glossary/  -> how a TERM is translated (terminology)
+#   clarify/   -> how an OPAQUE EXPRESSION is unpacked (readability)
+#
+# Schema (per entry):
+#   id           stable key, kebab-case
+#   lang         which source texts it applies to: ar | fa | both
+#   kind         sigla | citation | year | apparatus
+#   pattern      Python regex over the source text (verbatim, case-insensitive
+#                flags are added by the loader)
+#   replacement  back-reference style (\\1, \\2); NEVER deletes a number or a
+#                manuscript letter — it only gives them a readable frame
+#   note         what the expression actually means (English, for the model)
+#   must_survive list of substrings that MUST still be present after the
+#                replacement — the safety net against over-editing
+#   examples     before/after pairs used by `clarify.py check` to prove the
+#                rule behaves as intended
+#
+# Rules for editing this file:
+#   1. A model may PROPOSE entries (tools/clarify.py draft) but never apply
+#      one that is not written here.
+#   2. Never add a rule that changes doctrinal content, names, hadith wording
+#      or Qur'an citations. Only unpack the EDITOR's shorthand.
+#   3. Every new entry must ship with at least one example.
+
+version: 1
+scope: global
+languages: [ar, fa]
+
+entries:
+
+  # ---------------------------------------------------------------- sigla
+  - id: sigla-manuscripts-bj
+    lang: ar
+    kind: sigla
+    pattern: 'في\s*"?\s*ب\s*"?\s*و\s*"?\s*ج(?=\s*")'
+    replacement: 'في النسختين (ب) و (ج) من المخطوطات:'
+    must_survive: ["ب", "ج"]
+    note: >-
+      "in manuscripts (b) and (j)" — the editor's sigla for two manuscript
+      copies. The colon introduces the quoted variant reading that follows.
+    examples:
+      - before: 'في ب و ج " ويؤدي إلى الملال "'
+        after: 'في النسختين (ب) و (ج) من المخطوطات: " ويؤدي إلى الملال "'
+
+  - id: sigla-manuscripts-bj-bare
+    lang: ar
+    kind: sigla
+    pattern: 'في\s*"?\s*ب\s*"?\s*و\s*"?\s*ج(?!\s*")'
+    replacement: 'في النسختين (ب) و (ج) من المخطوطات'
+    must_survive: ["ب", "ج"]
+    note: same as sigla-manuscripts-bj but no quoted reading follows
+    examples:
+      - before: 'و هذا ليس في ب و ج'
+        after: 'و هذا ليس في النسختين (ب) و (ج) من المخطوطات'
+
+  - id: sigla-absent-both
+    lang: ar
+    kind: sigla
+    pattern: 'ليس\s*في\s*ب\s*و\s*ج'
+    replacement: 'غير موجود في النسختين (ب) و (ج)'
+    must_survive: ["ب", "ج"]
+    note: "absent from manuscripts (b) and (j) — a negative apparatus note"
+    examples:
+      - before: '5- (6) ليس في ب و ج.'
+        after: '5- (6) غير موجود في النسختين (ب) و (ج).'
+
+  - id: sigla-absent-one
+    lang: ar
+    kind: sigla
+    pattern: 'ليس\s*في\s*([بدوهج])\b'
+    replacement: 'غير موجود في النسخة (\1)'
+    must_survive: ['\1']
+    note: absent from one named manuscript
+    examples:
+      - before: 'ليس في ج.'
+        after: 'غير موجود في النسخة (ج).'
+
+  - id: sigla-omission-bracketed
+    lang: ar
+    kind: sigla
+    pattern: 'ما\s*بين\s*ال\s*معقوفين\s*ساقط\s*من\s*ب\s*و\s*ج'
+    replacement: 'ما بين قوسين محذوف من النسختين (ب) و (ج)'
+    must_survive: ["ب", "ج"]
+    note: "text between brackets is missing from both manuscripts"
+    examples:
+      - before: 'ما بين المعقوفين ساقط من ب و ج'
+        after: 'ما بين قوسين محذوف من النسختين (ب) و (ج)'
+
+  - id: sigla-omission-one
+    lang: ar
+    kind: sigla
+    pattern: 'ساقط\s*من\s*نسخة\s*"?\s*([بدوهج])\s*"?'
+    replacement: 'محذوف من النسخة (\1)'
+    must_survive: ['\1']
+    note: omitted from one named manuscript
+    examples:
+      - before: 'ساقط من نسخة " ب "'
+        after: 'محذوف من النسخة (ب)'
+
+  - id: sigla-omission-both
+    lang: ar
+    kind: sigla
+    pattern: 'ساقط\s*من\s*ب\s*و\s*ج'
+    replacement: 'محذوف من النسختين (ب) و (ج)'
+    must_survive: ["ب", "ج"]
+    note: omitted from both manuscripts
+    examples:
+      - before: 'ما ساقط من ب و ج'
+        after: 'ما محذوف من النسختين (ب) و (ج)'
+
+  - id: sigla-addition-both
+    lang: ar
+    kind: sigla
+    pattern: 'زاد\s*في\s*ب\s*و\s*ج'
+    replacement: 'موجود في النسختين (ب) و (ج) زيادة'
+    must_survive: ["ب", "ج"]
+    note: "added reading present in both manuscripts"
+    examples:
+      - before: 'زاد في ب و ج كلمة'
+        after: 'موجود في النسختين (ب) و (ج) زيادة كلمة'
+
+  - id: sigla-addition-one
+    lang: ar
+    kind: sigla
+    pattern: 'زاد\s*في\s*([بدوهج])\b'
+    replacement: 'موجود في النسخة (\1) زيادة'
+    must_survive: ['\1']
+    note: added reading in one manuscript
+    examples:
+      - before: 'زاد في ه.'
+        after: 'موجود في النسخة (ه) زيادة.'
+
+  - id: sigla-in-one
+    lang: ar
+    kind: sigla
+    pattern: 'في\s*نسخة\s*\(?\s*([بدوهج])\s*\)?'
+    replacement: 'في النسخة (\1) من المخطوط'
+    must_survive: ['\1']
+    note: "in manuscript X — makes the bare letter explicit"
+    examples:
+      - before: 'في نسخة(ب) نقله'
+        after: 'في النسخة (ب) من المخطوط نقله'
+
+  # ----------------------------------------------------------- citations
+  - id: citation-volume-page
+    lang: both
+    kind: citation
+    pattern: '(الكافي|التهذيب|الاستبصار|من لا يحضره الفقيه|وسائل الشيعة|بحار الأنوار|مستدرك الوسائل|تحف العقول|الاحتجاج|التدوين|تفسير العياشي|الخصال|الأمالي|مجمع البيان|الصافي|التوحيد)\s+(\d{1,2})\s*:\s*(\d{1,4})'
+    replacement: '\1، ج\2 ص\3'
+    must_survive: []
+    note: >-
+      "book volume:page" — a bibliographic citation. The number was never
+      stray; it needs a frame (volume / page) to read as one.
+    examples:
+      - before: 'في الكافي 4: 65 حديث 1'
+        after: 'في الكافي، ج4 ص65 حديث 1'
+      - before: 'ذهب إليه الشيخ الكليني في الكافي 1: 452'
+        after: 'ذهب إليه الشيخ الكليني في الكافي، ج1 ص452'
+
+  - id: citation-hadith-number
+    lang: ar
+    kind: citation
+    pattern: '(?<!ال)(?<![\w\u0600-\u06FF])(الحديث|حديث)\s+(\d{1,4})\b'
+    replacement: '\1 رقم \2'
+    must_survive: ['\1', '\2']
+    note: "hadith number in a cited work — 'hadith 561' -> 'hadith no. 561'"
+    examples:
+      - before: 'الحديث 561 في حديث طويل'
+        after: 'الحديث رقم 561 في حديث طويل'
+
+  # ---------------------------------------------------------------- years
+  - id: year-hijri-parens
+    lang: both
+    kind: year
+    pattern: '(سنة|سنه|عام)\s*\(\s*(\d{3,4})\s*\)'
+    replacement: '\1 \2 هـ'
+    must_survive: ['\2']
+    note: "a Hijri year in parentheses — 'year (389)' -> 'year 389 AH'"
+    examples:
+      - before: 'إن تاريخ تأليف الكتاب هو سنة (389)'
+        after: 'إن تاريخ تأليف الكتاب هو سنة 389 هـ'
+      - before: 'تاريخ كتابتها عام (391).'
+        after: 'تاريخ كتابتها عام 391 هـ.'
+
+  # ------------------------------------------------------- Persian apparatus
+  - id: fa-manuscripts-bj
+    lang: fa
+    kind: sigla
+    pattern: 'در\s*نسخه\s*هاي?\s*ب\s*و\s*ج'
+    replacement: 'در نسخه‌های خطی (ب) و (ج)'
+    must_survive: ["ب", "ج"]
+    note: Persian equivalent of sigla-manuscripts-bj
+    examples:
+      - before: 'در نسخه هاي ب و ج'
+        after: 'در نسخه‌های خطی (ب) و (ج)'
+
+  - id: fa-manuscript-one
+    lang: fa
+    kind: sigla
+    pattern: 'در\s*نسخه\s*\(?\s*([بدوهج])\s*\)?'
+    replacement: 'در نسخهٔ خطی (\1)'
+    must_survive: ['\1']
+    note: in one named manuscript
+    examples:
+      - before: 'در نسخه (ج) آمده'
+        after: 'در نسخهٔ خطی (ج) آمده'

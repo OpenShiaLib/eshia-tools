@@ -29,7 +29,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fonts import GOOGLE_FONTS, ensure_canonical  # noqa: E402
 
 ORG = Path("/home/seyal/Eshia")
-TEMPLATE = ORG / "tools" / "site_template"
+TEMPLATES = {
+    # custom theme: reads src/data/*.json copied at build time
+    "custom": ORG / "tools" / "site_template",
+    # Starlight: reads content/<lang>/book.json directly via
+    # scripts/generate-docs.mjs (run automatically by `prebuild`)
+    "starlight": ORG / "tools" / "site_template_starlight",
+}
+DEFAULT_ENGINE = "custom"
 SKIP = {"node_modules", "dist", ".astro", ".git"}
 
 LANG_LABELS = {
@@ -39,14 +46,14 @@ LANG_LABELS = {
 }
 
 
-def sync_template(dest: Path) -> None:
+def sync_template(dest: Path, template: Path) -> None:
     """Copy the template, never deleting user data that isn't ours."""
     if dest.exists():
         # refresh our own files, keep node_modules/dist for speed
-        for src in TEMPLATE.rglob("*"):
-            if any(part in SKIP for part in src.relative_to(TEMPLATE).parts):
+        for src in template.rglob("*"):
+            if any(part in SKIP for part in src.relative_to(template).parts):
                 continue
-            rel = src.relative_to(TEMPLATE)
+            rel = src.relative_to(template)
             target = dest / rel
             if src.is_dir():
                 target.mkdir(parents=True, exist_ok=True)
@@ -55,7 +62,7 @@ def sync_template(dest: Path) -> None:
                 shutil.copy2(src, target)
     else:
         shutil.copytree(
-            TEMPLATE, dest,
+            template, dest,
             ignore=shutil.ignore_patterns(*SKIP),
         )
 
@@ -116,6 +123,12 @@ def inject(repo: Path, site: Path, langs: list[str]) -> dict:
     return chapters
 
 
+def _count_chapters(repo: Path, lang: str) -> int:
+    book = json.loads((repo / "content" / lang / "book.json").read_text(
+        encoding="utf-8"))
+    return len(book.get("chapters", []))
+
+
 def run(cmd: list[str], cwd: Path, label: str) -> None:
     print(f"[site] {label}: {' '.join(cmd)}")
     env = dict(os.environ)
@@ -141,19 +154,65 @@ def npm_install(site: Path) -> None:
          f"--userconfig={usercfg}"], site, "install")
 
 
-def build(repo: Path, *, serve: bool = False, skip_install: bool = False) -> Path:
+def build(repo: Path, *, serve: bool = False, skip_install: bool = False,
+          engine: str = DEFAULT_ENGINE) -> Path:
     langs = available_langs(repo)
     if not langs:
         raise SystemExit(f"no content/*/book.json under {repo}")
 
+    template = TEMPLATES[engine]
+    if not template.is_dir():
+        raise SystemExit(f"unknown engine/template: {engine} ({template})")
+
     site = repo / "site"
-    sync_template(site)
-    chapters = inject(repo, site, langs)
-    print(f"[site] languages: {', '.join(langs)} | chapters: {chapters}")
+
+    # Switching engines leaves the previous template's files behind (two
+    # astro configs, two sets of pages). Wipe everything except the install
+    # cache, which is expensive to recreate.
+    marker = site / ".engine"
+    previous = marker.read_text(encoding="utf-8").strip() if marker.exists() else ""
+    # Clear whenever we cannot prove the existing tree belongs to this engine:
+    # a missing marker means an older build left files we cannot attribute.
+    # Stale src/pages would otherwise be built alongside the new template and
+    # silently win the route.
+    if site.exists() and previous != engine:
+        print(f"[site] template change ({previous or 'unknown'} -> {engine}): "
+              f"clearing stale files")
+        for child in site.iterdir():
+            if child.name in ("node_modules", ".astro"):
+                continue            # keep the expensive install cache
+            if child.name == "dist":
+                shutil.rmtree(child, ignore_errors=True)
+                continue
+            shutil.rmtree(child) if child.is_dir() else child.unlink()
+    elif not site.exists():
+        site.mkdir(parents=True, exist_ok=True)
+
+    sync_template(site, template)
+    marker.write_text(engine + "\n", encoding="utf-8")
+
+    if engine == "starlight":
+        # generate-docs.mjs reads content/<lang>/book.json straight from the
+        # repository — no second copy of the text is made.
+        print(f"[site] engine=starlight | languages: {', '.join(langs)}")
+        chapters = {l: _count_chapters(repo, l) for l in langs}
+    else:
+        chapters = inject(repo, site, langs)
+    print(f"[site] chapters: {chapters}")
 
     if not skip_install or not (site / "node_modules").exists():
         npm_install(site)
-    run(["npm", "run", "build"], site, "build")
+
+    env = dict(os.environ)
+    env["ESHIA_REPO"] = str(repo.resolve())
+    print(f"[site] build: npm run build (engine={engine})")
+    res = subprocess.run(["npm", "run", "build"], cwd=site, env=env,
+                         capture_output=True, text=True)
+    if res.returncode != 0:
+        print(res.stdout[-6000:])
+        print(res.stderr[-6000:], file=sys.stderr)
+        raise SystemExit(f"[site] build failed (exit {res.returncode})")
+    print(res.stdout[-1500:])
 
     dist = site / "dist"
     pages = sum(1 for _ in dist.rglob("*.html"))
@@ -173,8 +232,12 @@ def main():
     ap.add_argument("--serve", action="store_true",
                     help="serve the built site on :4321")
     ap.add_argument("--skip-install", action="store_true")
+    ap.add_argument("--engine", default=DEFAULT_ENGINE,
+                    choices=sorted(TEMPLATES),
+                    help="custom theme or Starlight")
     a = ap.parse_args()
-    build(Path(a.repo), serve=a.serve, skip_install=a.skip_install)
+    build(Path(a.repo), serve=a.serve, skip_install=a.skip_install,
+          engine=a.engine)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,73 @@
+/* Eshia webbook — presentation only.
+   Text lives in content/<lang>/book.json; nothing here changes wording. */
+
+/* ---- Arabic/Persian prose ------------------------------------------- */
+html[lang='ar'] .sl-markdown-content,
+html[lang='fa'] .sl-markdown-content,
+html[lang='ur'] .sl-markdown-content {
+  font-family: 'Amiri', 'Noto Naskh Arabic', 'Vazirmatn', serif;
+  font-size: 1.12rem;
+  line-height: 2;
+  text-align: justify;
+  text-justify: inter-word;
+  hyphens: none;
+}
+
+/* headings must not be split from their first line */
+.sl-markdown-content h1,
+.sl-markdown-content h2,
+.sl-markdown-content h3 {
+  break-after: avoid;
+  page-break-after: avoid;
+  text-align: start;
+}
+
+.sl-markdown-content p {
+  margin-block: 0.7em;
+  orphans: 3;
+  widows: 3;
+}
+
+/* ---- original print page markers (citation anchors) ------------------ */
+.eshia-page {
+  display: block;
+  font-family: system-ui, sans-serif;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  color: var(--sl-color-gray-4);
+  border-block-start: 1px dashed var(--sl-color-gray-3);
+  padding-block-start: 0.25rem;
+  margin-block: 1.5rem;
+  user-select: all;
+}
+
+/* ---- separators between units (hadith, entries) --------------------- */
+.sl-markdown-content hr {
+  border: 0;
+  text-align: center;
+  margin-block: 1.6rem;
+}
+.sl-markdown-content hr::after {
+  content: '٭';
+  color: var(--sl-color-accent);
+  font-size: 1.1rem;
+}
+
+/* ---- footnotes ------------------------------------------------------ */
+.sl-markdown-content .footnote-definition,
+.sl-markdown-content li:target {
+  font-size: 0.9em;
+}
+.sl-markdown-content sup a {
+  text-decoration: none;
+  padding-inline: 0.1em;
+}
+
+/* ---- right-to-left pages: mirror the reading order ------------------- */
+html[dir='rtl'] .sl-markdown-content {
+  text-align: justify;
+}
+html[dir='rtl'] .sl-markdown-content a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

@@ -30,6 +30,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from clarify import load_rules, rules_for_lang, apply_rules
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 REPLACEMENT = "\ufffd"
@@ -41,11 +43,69 @@ JUNK_PARA = re.compile(
 FN_PARA = re.compile(r"^\s*(\d{1,2})\s*[-\u2013\u2014]\s*\(\1\)\s*(.*)$",
                      re.S)
 
+# --- paragraph reflow (see skills/text-clarification) -------------------
+SENT_END = re.compile(r"[.!?\u06D4:\u201d\u00bb\u2019\u060c]\s*$|[.!?:]\s*$")
+# a paragraph that clearly STARTS a new unit must never be merged backwards
+NEW_UNIT = re.compile(
+    r"^\s*(?:\d+\s*[-\u2013\u2014]\s*)?"
+    r"(?:باب|فصل|قال|روى|عنْ|حَدَّثَنَا|بِسْمِ|الْحَمْدُ|أَمَّا|المقدمة|مقدمه)\b")
+MAX_MERGE = 1200
+
 
 def norm(s: str) -> str:
     """Comparison key: whitespace-insensitive, so whitespace-only edits are
     visible as *no* content change."""
     return re.sub(r"\s+", " ", s or "").strip()
+
+
+def reflow(blocks: list[dict]) -> tuple[list[dict], Counter]:
+    """Rejoin a paragraph that a page/file boundary cut in half.
+
+    Only merges when every condition in skills/text-clarification holds:
+    the first half has no sentence-final punctuation, only a page/hr sits
+    between them, the second half does not start a new unit, the merge stays
+    under MAX_MERGE characters, and the two halves have no colliding
+    footnote references. Anything else is left alone and counted as a
+    suspect — a false merge costs more than a visible break.
+    """
+    out: list[dict] = []
+    stats: Counter = Counter()
+    i = 0
+    while i < len(blocks):
+        a = blocks[i]
+        # ONLY a print-page boundary may be absorbed. An `hr` is the source's
+        # own unit separator (between two hadiths) — merging across it would
+        # erase the author's division, so those pass through untouched.
+        if (a.get("type") == "p" and i + 2 < len(blocks)
+                and blocks[i + 1].get("type") == "page"
+                and blocks[i + 2].get("type") == "p"):
+            mid, nxt = blocks[i + 1], blocks[i + 2]
+            at, nt = a.get("text", "").strip(), nxt.get("text", "").strip()
+            afn = {f.get("ref") for f in (a.get("footnotes") or [])}
+            nfn = {f.get("ref") for f in (nxt.get("footnotes") or [])}
+            if at and nt and not SENT_END.search(at):
+                # the first half really does look cut mid-sentence
+                if (not NEW_UNIT.match(nt)
+                        and len(at) + len(nt) <= MAX_MERGE
+                        and not (afn & nfn)):
+                    merged = dict(a)
+                    merged["text"] = at.rstrip() + " " + nt.lstrip()
+                    fns = (a.get("footnotes") or []) + (nxt.get("footnotes") or [])
+                    if fns:
+                        merged["footnotes"] = fns
+                    pages = set(merged.get("pages") or [])
+                    pages.add(mid.get("n"))
+                    merged["pages"] = sorted(pages)
+                    stats["merged across page break"] += 1
+                    out.append(merged)
+                    i += 3
+                    continue
+                stats["suspect: cut mid-sentence, left alone"] += 1
+            else:
+                stats["page break fell at a sentence end"] += 1
+        out.append(a)
+        i += 1
+    return out, stats
 
 
 def flatten(book: dict) -> str:
@@ -94,6 +154,9 @@ def process(repo: Path, lang: str, dry_run: bool) -> int:
         raise SystemExit(f"missing {src} — run extract_epub.py first")
     book = json.loads(src.read_text(encoding="utf-8"))
 
+    rules, _notes = load_rules(repo)
+    applicable = rules_for_lang(rules, lang)
+
     before_flat = flatten(book)
     ledger: Counter = Counter()
     details: list[str] = []
@@ -131,6 +194,31 @@ def process(repo: Path, lang: str, dry_run: bool) -> int:
                     continue
                 b["text"] = cleaned
                 t = cleaned
+
+            # --- 1a. clarification (see clarify/global.yml) ---------------
+            # Unpack the EDITOR's shorthand so the text reads; never touches
+            # the author's own wording. Every hit is recorded in the ledger.
+            if b.get("type") in ("p", "h") and t:
+                new_t, hits = apply_rules(t, applicable)
+                if hits and new_t != t:
+                    for h in hits:
+                        key = f"clarified: {h.get('id')}"
+                        ledger[key] += h.get("count", 1)
+                        if h.get("lost"):
+                            ledger[f"LOST in {h.get('id')}"] += len(h["lost"])
+                        if details.__len__() < 60:
+                            details.append(f"{ch['id']}: {t[:45]!r} -> {new_t[:45]!r}")
+                    t = new_t
+                    b["text"] = new_t
+            for f in b.get("footnotes") or []:
+                if f.get("text"):
+                    new_f, hits = apply_rules(f["text"], applicable)
+                    if hits and new_f != f["text"]:
+                        for h in hits:
+                            ledger[f"clarified: {h.get('id')}"] += h.get("count", 1)
+                            if h.get("lost"):
+                                ledger[f"LOST in {h.get('id')}"] += len(h["lost"])
+                        f["text"] = new_f
 
             # --- 1b. footnote paragraph duplicated from a title attribute --
             # "1- (1) في ب و ج ..." whose text is already attached as a
@@ -200,6 +288,9 @@ def process(repo: Path, lang: str, dry_run: bool) -> int:
             new_blocks.append(b)
 
         if new_blocks:
+            new_blocks, reflow_stats = reflow(new_blocks)
+            for k, v in reflow_stats.items():
+                ledger[k] += v
             chapter = {**ch, "blocks": new_blocks}
             if ch_footnotes:
                 # footnotes that belonged to the duplicated chapter title
