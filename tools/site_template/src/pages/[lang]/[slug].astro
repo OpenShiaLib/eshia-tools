@@ -38,6 +38,17 @@ const languages = availableLanguages();
   <article>
     <h1 id="top">{chapter.title || '—'}</h1>
 
+    {/* notes that belong to the heading (verse references etc.) */}
+    {(chapter.footnotes?.length ?? 0) > 0 && (
+      <ul class="footnotes chapter-notes">
+        {chapter.footnotes!.map((f) => (
+          <li id={`fn-${f.ref}`}>
+            <sup>{f.ref}</sup> {f.text}
+          </li>
+        ))}
+      </ul>
+    )}
+
     {chapter.blocks.map((blk) => {
       switch (blk.type) {
         case 'page':

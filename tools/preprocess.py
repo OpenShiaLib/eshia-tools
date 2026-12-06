@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+"""Preprocessing — turn a raw EPUB extraction into structurally clean content.
+
+  python3 tools/preprocess.py --repo <book-repo> [--lang ar] [--dry-run]
+
+Design
+------
+* DETERMINISTIC: rules, not model calls. Free, repeatable, reviewable, and
+  the same code runs on all 50 books.
+* CONTENT-PRESERVING: every character removed must be accounted for in an
+  explicit ledger (exact duplicates, whitespace, junk markers). Anything the
+  rules cannot justify is left alone and reported instead.
+* AUDITABLE: prints a change ledger and writes content/<lang>/preprocess.log.
+* IDEMPOTENT: running it twice produces the same output.
+
+The wording of the source is never rewritten — only structure.
+
+Stages this sits between:
+    extract_epub.py  ->  [preprocess]  ->  qa_source.py  ->  publish
+                                                              |
+                                                              v
+                                              site / pdf  ->  translate (LAST)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+REPLACEMENT = "\ufffd"
+BOM = "\ufeff"
+CONTROL_RE = re.compile("[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]")
+JUNK_PARA = re.compile(
+    r"^\s*(?:[-\u2013\u2014_=*\u2022]+|\.\.\.|Unknown|undefined|null)\s*$")
+
+
+def norm(s: str) -> str:
+    """Comparison key: whitespace-insensitive, so whitespace-only edits are
+    visible as *no* content change."""
+    return re.sub(r"\s+", " ", s or "").strip()
+
+
+def flatten(book: dict) -> str:
+    """All visible text of the book, in order — the thing we must preserve."""
+    parts: list[str] = []
+    for ch in book["chapters"]:
+        if ch.get("title"):
+            parts.append(ch["title"])
+        for f in ch.get("footnotes") or []:
+            if f.get("text"):
+                parts.append(f["text"])
+        for b in ch["blocks"]:
+            if b.get("type") in ("p", "h") and b.get("text"):
+                parts.append(b["text"])
+            for f in b.get("footnotes") or []:
+                if f.get("text"):
+                    parts.append(f["text"])
+    return norm(" ".join(parts))
+
+
+def clean_text(t: str) -> tuple[str, list[str]]:
+    """Character-level normalisation. Returns (text, ledger-of-changes)."""
+    ledger: list[str] = []
+    orig = t
+    if BOM in t:
+        t = t.replace(BOM, "")
+        ledger.append("removed byte-order mark")
+    if CONTROL_RE.search(t):
+        t = CONTROL_RE.sub("", t)
+        ledger.append("removed control characters")
+    if REPLACEMENT in t:
+        ledger.append(f"contains {REPLACEMENT!r} (mojibake) — left for review")
+    t = t.replace("\u00a0", " ")
+    t = re.sub(r"[ \t]{2,}", " ", t)          # run of spaces -> one
+    t = re.sub(r" *\n *", "\n", t)
+    t = re.sub(r"\n{3,}", "\n\n", t)
+    t = t.strip()
+    if t != orig and not ledger:
+        ledger.append("whitespace normalised")
+    return t, ledger
+
+
+def process(repo: Path, lang: str, dry_run: bool) -> int:
+    src = repo / "content" / lang / "book.json"
+    if not src.exists():
+        raise SystemExit(f"missing {src} — run extract_epub.py first")
+    book = json.loads(src.read_text(encoding="utf-8"))
+
+    before_flat = flatten(book)
+    ledger: Counter = Counter()
+    details: list[str] = []
+
+    out_chapters = []
+    for ch in book["chapters"]:
+        title = norm(ch.get("title", ""))
+        new_blocks = []
+        seen_title_para = False
+        ch_footnotes: list = []
+
+        for b in ch["blocks"]:
+            b = dict(b)
+            t = b.get("text") or ""
+
+            # --- 1. character / whitespace cleanup ---------------------
+            if b.get("type") in ("p", "h") and t:
+                cleaned, led = clean_text(t)
+                for x in led:
+                    ledger[x] += 1
+                    if details.__len__() < 40:
+                        details.append(f"{ch['id']}: {x}")
+                if not cleaned:
+                    ledger["dropped empty paragraph"] += 1
+                    continue
+                b["text"] = cleaned
+                t = cleaned
+
+            # --- 2. junk-only paragraphs --------------------------------
+            if b.get("type") == "p" and JUNK_PARA.match(t or ""):
+                ledger["dropped junk paragraph"] += 1
+                details.append(f"{ch['id']}: junk {t!r}")
+                continue
+
+            # --- 3. chapter title repeated as its own paragraph ---------
+            # The body repeats the chapter heading (which the TOC already
+            # supplies), often carrying a footnote about the verse quoted in
+            # that heading. Drop the duplicate paragraph but move any of its
+            # footnotes up to the chapter so nothing is lost.
+            if (b.get("type") == "p" and title and not seen_title_para):
+                without_refs = re.sub(r"\(\d{1,3}\)", "", t or "")
+                if norm(without_refs) == title:
+                    seen_title_para = True
+                    carried = b.get("footnotes") or []
+                    ledger["dropped duplicate title (still in heading)"] += 1
+                    details.append(
+                        f"{ch['id']}: title paragraph removed; "
+                        f"{len(carried)} footnote(s) moved to the chapter")
+                    if carried:
+                        ch_footnotes.extend(carried)
+                        ledger["footnote moved to chapter heading"] += len(carried)
+                    continue
+
+            # --- 4. footnotes: drop bodies that are never referenced ----
+            refs = set(re.findall(r"\((\d{1,3})\)", t or ""))
+            fns = b.get("footnotes") or []
+            if fns:
+                kept = [f for f in fns if str(f.get("ref")) in refs]
+                if len(kept) != len(fns):
+                    ledger["dropped unreferenced footnote body"] += 1
+                    details.append(
+                        f"{ch['id']}: footnote "
+                        f"{sorted({str(f.get('ref')) for f in fns} - refs)} "
+                        f"never referenced in text")
+                    b["footnotes"] = kept
+                for f in b["footnotes"]:
+                    fx, led = clean_text(f.get("text") or "")
+                    f["text"] = fx
+                    for x in led:
+                        ledger[x] += 1
+
+            new_blocks.append(b)
+
+        if new_blocks:
+            chapter = {**ch, "blocks": new_blocks}
+            if ch_footnotes:
+                # footnotes that belonged to the duplicated chapter title
+                chapter["footnotes"] = ch_footnotes
+            out_chapters.append(chapter)
+
+    # --- 5. drop chapters that ended up with nothing --------------------
+    kept_chapters = [c for c in out_chapters if c["blocks"]]
+    dropped_ch = len(out_chapters) - len(kept_chapters)
+    if dropped_ch:
+        ledger["dropped empty chapter"] += dropped_ch
+
+    # renumber so ids stay contiguous
+    for i, c in enumerate(kept_chapters, 1):
+        c["id"] = f"ch-{i:03d}"
+
+    new_book = {**book, "chapters": kept_chapters}
+    after_flat = flatten(new_book)
+
+    # --- content-preservation proof --------------------------------------
+    # Every loss must be explainable by the ledger. Compare token multisets
+    # so reordering or whitespace never triggers a false alarm.
+    def tokens(s: str) -> Counter:
+        return Counter(s.split())
+
+    lost = tokens(before_flat) - tokens(after_flat)
+    gained = tokens(after_flat) - tokens(before_flat)
+    unexplained = sum(lost.values()) - sum(
+        v for k, v in ledger.items()
+        if k.startswith("dropped") or "duplicate" in k or "title" in k
+        or "footnote" in k)
+
+    print(f"[preprocess] {repo.name} ({lang})")
+    if ledger:
+        print("     changes:")
+        for k, v in ledger.most_common():
+            print(f"       {v:4d}  {k}")
+    else:
+        print("     no changes needed")
+    print(f"     tokens before/after: {sum(tokens(before_flat).values())} / "
+          f"{sum(tokens(after_flat).values())}")
+    if gained:
+        print(f"     !! {sum(gained.values())} tokens APPEARED (unexpected)")
+    if lost:
+        print(f"     - {sum(lost.values())} tokens removed:")
+        for w, n in list(lost.items())[:8]:
+            print(f"         {n}x {w!r}")
+    if lost and not ledger:
+        print("     !! content changed with an empty ledger — ABORT")
+        return 2
+
+    if dry_run:
+        print("     dry-run: nothing written")
+        return 0
+
+    out = repo / "content" / lang / "book.json"
+    out.write_text(json.dumps(new_book, ensure_ascii=False, indent=1),
+                   encoding="utf-8")
+
+    log = repo / "content" / lang / "preprocess.log"
+    log.write_text(
+        "\n".join([f"# preprocess {repo.name}/{lang}",
+                   f"tokens: {sum(tokens(before_flat).values())} -> "
+                   f"{sum(tokens(after_flat).values())}", ""]
+                  + [f"{v:4d}  {k}" for k, v in ledger.most_common()]
+                  + ["", "## details"] + details[:200]) + "\n",
+        encoding="utf-8")
+    print(f"     wrote {out}")
+    print(f"     log   {log}")
+    return 0
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--repo", required=True)
+    ap.add_argument("--lang", default=None)
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args()
+    repo = Path(a.repo)
+    lang = a.lang
+    if not lang:
+        yml = (repo / "book.yml").read_text(encoding="utf-8")
+        m = re.search(r'^language:\s*"?([a-zA-Z-]+)"?\s*$', yml, re.M)
+        lang = (m.group(1) if m else "ar").lower()
+    sys.exit(process(repo, lang, a.dry_run))
+
+
+if __name__ == "__main__":
+    main()

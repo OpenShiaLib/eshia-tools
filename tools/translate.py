@@ -332,13 +332,42 @@ def load_source(repo: Path) -> tuple[dict, str]:
 
 def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
               workers: int = 8, limit: int | None = None,
-              max_retries: int = 2, verbose: bool = True) -> int:
+              max_retries: int = 2, verbose: bool = True,
+              force: bool = False) -> int:
     if lang not in LANGS:
         raise SystemExit(f"language {lang} not in glossary LANGS {LANGS}")
 
     src_book, src_lang = load_source(repo)
     if lang == src_lang:
         raise SystemExit(f"{lang} is the source language; nothing to do")
+
+    # ---- STAGE GATE ----------------------------------------------------
+    # Translation is the LAST stage. It reads block indices out of
+    # book.json, so any structural fix made afterwards invalidates it.
+    # See tools/pipeline.py and skills/book-structuring/SKILL.md.
+    _status = "raw-source"
+    try:
+        m = re.search(r"^status:\s*(\S+)",
+                      (repo / "book.yml").read_text(encoding="utf-8"), re.M)
+        if m:
+            _status = m.group(1).strip("\"'")
+    except OSError:
+        pass
+    if _status != "published" and not force:
+        report = repo / "content" / src_lang / "qa-report.md"
+        raise SystemExit(
+            f"[translate] REFUSED: source for {repo.name} is "
+            f"'{_status}', not 'published'.\n"
+            f"  Translation must run only against a stable source, "
+            f"otherwise later\n"
+            f"  structural fixes invalidate it and the tokens are wasted.\n"
+            f"  Fix the source first:\n"
+            f"    python3 tools/preprocess.py --repo {repo}\n"
+            f"    python3 tools/qa_source.py   --repo {repo}\n"
+            f"    python3 tools/pipeline.py publish --repo {repo}\n"
+            + (f"  (QA report: {report})\n" if report.exists() else "")
+            + "  Use --force only to demonstrate the gate.")
+    # --------------------------------------------------------------------
 
     terms, policy, _ = load_merged(repo)
     out_dir = repo / "content" / lang
@@ -506,6 +535,8 @@ def main():
     ap.add_argument("--retries", type=int, default=2)
     ap.add_argument("--status", action="store_true",
                     help="print coverage and exit")
+    ap.add_argument("--force", action="store_true",
+                    help="bypass the published-source gate (demonstration only)")
     a = ap.parse_args()
     repo = Path(a.repo)
 
@@ -530,7 +561,8 @@ def main():
 
     sys.exit(translate(repo, a.lang, model=model,
                        batch_chars=a.batch_chars, workers=a.workers,
-                       limit=a.limit, max_retries=a.retries))
+                       limit=a.limit, max_retries=a.retries,
+                       force=a.force))
 
 
 if __name__ == "__main__":

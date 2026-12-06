@@ -254,6 +254,12 @@ def build(repo: Path, lang: str, *, paper: str = "A4",
             if ci > 1:
                 parts.append("\\page")   # each bab starts a new page
             parts.append(f"\\subject{{{esc(ch_title)}}}")
+            # notes that belong to the heading itself (verse references)
+            for fn in ch.get("footnotes") or []:
+                ref = fn.get("ref")
+                body = esc(fn.get("text", ""))
+                if body:
+                    parts.append(f"{{\\tfx {ref}. {body}}}")
         for blk in ch["blocks"]:
             # the source often repeats the chapter title as its first heading
             if blk.get("type") == "h" and ch_title \

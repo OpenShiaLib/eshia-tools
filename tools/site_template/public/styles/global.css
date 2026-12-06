@@ -220,3 +220,14 @@ sup a { color: var(--accent); text-decoration: none; padding-inline: .1em; }
 .card .n { display: block; font-size: .78rem; color: var(--muted); }
 
 .lede { color: var(--muted); font-size: .95rem; }
+
+/* notes attached to a chapter heading (verse references) */
+.chapter-notes {
+  margin: -1rem 0 2rem;
+  font-size: .85rem;
+  color: var(--muted);
+  list-style: none;
+  padding: 0;
+}
+.chapter-notes li { margin: 0 0 .2rem; }
+.chapter-notes sup { color: var(--accent); }

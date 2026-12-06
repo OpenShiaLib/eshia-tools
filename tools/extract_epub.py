@@ -206,8 +206,28 @@ class BlockBuilder:
 
     # -- dispatch --------------------------------------------------------
     def emit_from(self, el, on_anchor):
+        """Walk children AND the text that sits between them.
+
+        Calibre output freely mixes bare text nodes with elements
+        (<h1>title</h1>text<p> </p>more text). Ignoring `.text`/`.tail`
+        silently drops that text — historically up to 0.4% of a book.
+        """
+        if el.text and el.text.strip():
+            self._absorb(el.text)
         for child in el:
             self._handle(child, on_anchor)
+            if child.tail and child.tail.strip():
+                self._absorb(child.tail)
+
+    def _absorb(self, text: str):
+        """Turn a stranded text node into its own paragraph."""
+        t = norm_ws(text)
+        if not t:
+            return
+        # layout crumbs: a lone dash, a stray bracket, page furniture
+        if len(t) < 3 and not any(ch.isalnum() for ch in t):
+            return
+        self.out.append({"type": "p", "text": t})
 
     def _handle(self, node, on_anchor):
         if not isinstance(node.tag, str):

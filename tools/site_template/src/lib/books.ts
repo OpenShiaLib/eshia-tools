@@ -14,6 +14,9 @@ export interface Chapter {
   title: string;
   depth: number;
   source_ref?: string;
+  /** Footnotes that belong to the chapter heading itself (moved there by
+   *  preprocess.py when the body repeated the heading with a note). */
+  footnotes?: Array<{ ref: number; text: string }>;
   blocks: Block[];
 }
 
