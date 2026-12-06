@@ -1,0 +1,38 @@
+# Eshia repository ignore rules — keep build outputs out of git.
+# Synced to every book repository by tools/sync_gitignore.py (see AGENTS.md).
+#
+# Tracked:  source/*.epub, content/ (canonical text), book.yml, glossary.yml,
+#           PURPOSE.md, AGENTS.md, README.md, qa-report.md
+# Ignored:  everything regenerable from those.
+
+# ---- generated build outputs -------------------------------------------
+site/
+pdf/
+epub/
+release/
+
+# ---- dependencies / caches ---------------------------------------------
+node_modules/
+dist/
+.astro/
+.cache/
+*.log
+*.tuc
+*.synctex.gz
+
+# ---- translation attempts that are not current --------------------------
+# (a structural change to the source invalidates segments.json; the old one
+#  is archived on disk but never committed)
+*.stale
+*.misaligned-*
+
+# ---- gh CLI config for the dedicated account (contains an auth token) ---
+.gh/
+
+# ---- OS noise -----------------------------------------------------------
+.DS_Store
+Thumbs.db
+
+# ---- python -------------------------------------------------------------
+__pycache__/
+*.pyc
