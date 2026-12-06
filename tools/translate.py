@@ -337,24 +337,23 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
     if lang not in LANGS:
         raise SystemExit(f"language {lang} not in glossary LANGS {LANGS}")
 
-    src_book, src_lang = load_source(repo)
-    if lang == src_lang:
-        raise SystemExit(f"{lang} is the source language; nothing to do")
-
-    # ---- STAGE GATE ----------------------------------------------------
+    # ---- STAGE GATE (checked first: cheap, and it is the whole point) ---
     # Translation is the LAST stage. It reads block indices out of
     # book.json, so any structural fix made afterwards invalidates it.
     # See tools/pipeline.py and skills/book-structuring/SKILL.md.
-    _status = "raw-source"
+    _status, _src_lang = "raw-source", "ar"
     try:
-        m = re.search(r"^status:\s*(\S+)",
-                      (repo / "book.yml").read_text(encoding="utf-8"), re.M)
+        _yml = (repo / "book.yml").read_text(encoding="utf-8")
+        m = re.search(r"^status:\s*(\S+)", _yml, re.M)
         if m:
             _status = m.group(1).strip("\"'")
+        m = re.search(r'^language:\s*"?([a-zA-Z-]+)"?\s*$', _yml, re.M)
+        if m:
+            _src_lang = m.group(1).lower()
     except OSError:
         pass
     if _status != "published" and not force:
-        report = repo / "content" / src_lang / "qa-report.md"
+        report = repo / "content" / _src_lang / "qa-report.md"
         raise SystemExit(
             f"[translate] REFUSED: source for {repo.name} is "
             f"'{_status}', not 'published'.\n"
@@ -367,6 +366,12 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
             f"    python3 tools/pipeline.py publish --repo {repo}\n"
             + (f"  (QA report: {report})\n" if report.exists() else "")
             + "  Use --force only to demonstrate the gate.")
+    # --------------------------------------------------------------------
+
+    src_book, src_lang = load_source(repo)
+    if lang == src_lang:
+        raise SystemExit(f"{lang} is the source language; nothing to do")
+
     # --------------------------------------------------------------------
 
     terms, policy, _ = load_merged(repo)

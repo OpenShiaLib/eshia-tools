@@ -190,8 +190,12 @@ def cmd_publish(repo: Path) -> int:
             seg.rename(bak)
             print(f"          moved {seg.name} -> {bak.name}")
 
+    already = read_yml(yml_path).get("status") == "published"
     write_status(yml_path, "published")
-    print(f"[publish] {repo.name}: status raw-source/reviewed -> published")
+    if already:
+        print(f"[publish] {repo.name}: already published (no change)")
+    else:
+        print(f"[publish] {repo.name}: status -> published")
     print("          source is now stable; site/pdf may be built and "
           "translation may start.")
     return 0
