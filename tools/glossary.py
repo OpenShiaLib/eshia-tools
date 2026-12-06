@@ -47,16 +47,25 @@ def _read_yaml(p: Path) -> dict:
 
 
 def load_merged(repo: Path) -> tuple[list[dict], dict, list[str]]:
-    """Return (merged_terms, policy, warnings)."""
+    """Return (merged_terms, policy, warnings).
+
+    Precedence: the collection-wide glossary WINS.
+
+    All 50 books must render a shared term identically (that is the whole
+    point of لغت‌نامهٔ سراسری), so a book entry that repeats a global source
+    term is dropped rather than allowed to drift. A book only ever *adds*
+    terms the collection does not already fix.
+    """
     g = _read_yaml(GLOBAL)
     b = _read_yaml(repo / "glossary.yml")
 
     terms: dict[str, dict] = {}
     warnings: list[str] = []
 
-    for src, entry in ((t.get("source"), t) for t in g.get("terms", [])):
+    for t in g.get("terms", []):
+        src = t.get("source")
         if src:
-            terms[src] = dict(entry, _layer="global")
+            terms[src] = dict(t, _layer="global")
 
     for t in b.get("terms", []):
         src = t.get("source")
@@ -64,9 +73,11 @@ def load_merged(repo: Path) -> tuple[list[dict], dict, list[str]]:
             warnings.append("book glossary: entry without `source` skipped")
             continue
         if src in terms:
-            terms[src] = dict(t, _layer="book(overrides global)")
-        else:
-            terms[src] = dict(t, _layer="book")
+            warnings.append(
+                f"book glossary: `{src}` duplicates the collection-wide term "
+                f"— kept the global rendering for cross-book consistency")
+            continue
+        terms[src] = dict(t, _layer="book")
 
     policy = dict(g.get("policy") or {})
     policy.update(b.get("policy") or {})
@@ -118,7 +129,8 @@ def validate(repo: Path) -> int:
             problems.append(f"{src}: unknown kind {kind!r}")
     print(f"glossary: {len(terms)} terms "
           f"({sum(1 for t in terms if t.get('_layer')=='book')} book-only, "
-          f"{sum(1 for t in terms if 'overrides' in str(t.get('_layer')))} overrides)")
+          f"{sum(1 for t in terms if t.get('_layer')=='global')} from the "
+          f"collection-wide glossary)")
     if problems:
         print(f"PROBLEMS ({len(problems)}):")
         for p in problems:

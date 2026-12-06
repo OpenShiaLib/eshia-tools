@@ -19,16 +19,17 @@ from dataclasses import dataclass
 OC_CLI = ("/home/seyal/.config/ai.opencode.desktop/cli/2.4.4-x64/opencode-cli")
 
 # Models validated for literary Arabic/Persian -> target translation.
-#   fast  : high throughput for bulk passes
-#   strong: better register/idiom, use for review & hard passages
-DEFAULT_MODEL = ("opencode-go", "glm-5.3-flash")
-STRONG_MODEL = ("opencode-go", "mimo-v2.6-pro")
+#   qwen3.8-flash : chosen default — strong literary register for this corpus
+#   mimo/glm      : fallbacks when a model is unavailable or rate-limited
+DEFAULT_MODEL = ("opencode-go", "qwen3.8-flash")
+STRONG_MODEL = ("opencode-go", "qwen3.8-flash")
 FALLBACK_MODELS = [
-    ("opencode-go", "glm-5.3-flash"),
-    ("opencode-go", "qwen3.7-plus"),
+    ("opencode-go", "qwen3.8-flash"),
     ("opencode-go", "mimo-v2.6-flash"),
-    ("opencode-go", "glm-5.3"),
+    ("opencode-go", "qwen3.7-plus"),
+    ("opencode-go", "glm-5.3-flash"),
     ("opencode-go", "minimax-m3"),
+    ("opencode-go", "deepseek-v4.1-flash"),
 ]
 
 

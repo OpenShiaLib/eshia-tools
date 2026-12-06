@@ -214,11 +214,18 @@ def qa_segment(src_blk: dict, tgt: dict, lang: str,
         if ar > 24 and ar > 0.15 * len(tgt_text):
             problems.append(f"{ar} Arabic chars left untranslated")
 
-    # 4. glossary compliance
+    # 4. glossary compliance (case-insensitive: "Tawhid" satisfies "tawhid")
     for h in entries_for_text(terms, src_text, langs=[lang]):
         wanted = h.get("render")
-        if wanted and wanted not in tgt_text:
-            problems.append(f"glossary miss: {h['source']} -> {wanted!r}")
+        if not wanted:
+            continue
+        if wanted.casefold() in tgt_text.casefold():
+            continue
+        # accept a glossary form that differs only in the "al-" article
+        alt = re.sub(r"^al[- ]", "", wanted, flags=re.I)
+        if alt and alt.casefold() in tgt_text.casefold():
+            continue
+        problems.append(f"glossary miss: {h['source']} -> {wanted!r}")
 
     # 5. catastrophic failure signals
     if len(tgt_text.strip()) < 3:
@@ -324,8 +331,8 @@ def load_source(repo: Path) -> tuple[dict, str]:
 
 
 def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
-              workers: int = 4, limit: int | None = None,
-              max_retries: int = 3, verbose: bool = True) -> int:
+              workers: int = 8, limit: int | None = None,
+              max_retries: int = 2, verbose: bool = True) -> int:
     if lang not in LANGS:
         raise SystemExit(f"language {lang} not in glossary LANGS {LANGS}")
 
@@ -410,6 +417,9 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
                     probs = qa_segment(blk, parsed[gi], lang, terms)
                     if probs:
                         batch_problems.append((gi, probs))
+                if verbose and batch_problems:
+                    for gi, probs in batch_problems[:3]:
+                        print(f"  [qa] #{gi}: {'; '.join(probs)[:200]}")
                 if batch_problems and attempt < max_retries:
                     # ask again with the defects spelled out
                     detail = "; ".join(
@@ -420,6 +430,8 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
                               "\nFix them and return the corrected JSON array.")
                     last_err = ValueError(detail)
                     continue
+                # on the last attempt we keep the result anyway: a flagged
+                # segment is reported, never silently dropped
                 return parsed, batch_problems, attempt
             except Exception as exc:  # noqa: BLE001
                 last_err = exc
@@ -488,10 +500,10 @@ def main():
     ap.add_argument("--model", default=None,
                     help="provider/model id (default: fast default model)")
     ap.add_argument("--batch-chars", type=int, default=4000)
-    ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--limit", type=int, default=None,
                     help="translate at most N segments (for testing)")
-    ap.add_argument("--retries", type=int, default=3)
+    ap.add_argument("--retries", type=int, default=2)
     ap.add_argument("--status", action="store_true",
                     help="print coverage and exit")
     a = ap.parse_args()
