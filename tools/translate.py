@@ -378,6 +378,27 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
         raw = json.loads(seg_path.read_text(encoding="utf-8"))
         segs = {int(k): v for k, v in raw.items()}
 
+    # Work out which global indices are translatable in the CURRENT book, and
+    # drop any stored segment that no longer lines up. A structural change to
+    # the source shifts indices; silently keeping them would attach the wrong
+    # translation to the wrong paragraph.
+    valid_idx = set()
+    for ci, ch in enumerate(src_book["chapters"]):
+        for bi, blk in enumerate(ch["blocks"]):
+            if is_translatable(blk):
+                valid_idx.add(gi_of(src_book, ci, bi))
+    orphans = sorted(set(segs) - valid_idx)
+    if orphans:
+        print(f"[translate] dropping {len(orphans)} segment(s) that no longer "
+              f"align with the source (structure changed)")
+        for i in orphans:
+            segs.pop(i, None)
+        # persist immediately so the stale entries cannot resurface
+        seg_path.parent.mkdir(parents=True, exist_ok=True)
+        seg_path.write_text(
+            json.dumps({str(k): v for k, v in segs.items()},
+                       ensure_ascii=False), encoding="utf-8")
+
     # build work list
     work: list[tuple[int, dict]] = []
     for ci, ch in enumerate(src_book["chapters"]):
