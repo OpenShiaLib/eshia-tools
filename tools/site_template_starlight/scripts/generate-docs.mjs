@@ -68,7 +68,7 @@ function renderChapter(ch, index) {
   // from the same running counter as body footnotes so a heading note and a
   // body note can never collide.
   for (const f of ch.footnotes || []) {
-    notes.push({ uid: `f${nextNoteId()}`, text: f.text });
+    notes.push({ uid: nextNoteId(), text: f.text });
   }
 
   for (const b of ch.blocks || []) {

@@ -107,13 +107,20 @@ def paragraph_html(b: dict, notes: list[tuple[str, str]]) -> str:
     fns = b.get("footnotes") or []
     table = {str(f.get("ref")): f.get("text", "") for f in fns}
 
+    # One note per reference *within this paragraph*: a repeated (N) must
+    # point at the same note, otherwise the same footnote is printed twice.
+    by_ref: dict[str, str] = {}
+
     def sub(m: re.Match) -> str:
         ref = m.group(1)
         body = table.get(ref)
         if not body:
             return m.group(0)                     # leave plain numbers alone
-        fid = f"fn-{ref}-{len(notes)}"
-        notes.append((fid, body))
+        fid = by_ref.get(ref)
+        if fid is None:
+            fid = f"fn-{ref}-{len(notes)}"
+            by_ref[ref] = fid
+            notes.append((fid, body))
         return (f'<a class="noteref" href="#{fid}" epub:type="noteref" '
                 f'role="doc-noteref">{ref}</a>')
 
