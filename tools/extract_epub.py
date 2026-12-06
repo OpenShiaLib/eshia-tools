@@ -313,7 +313,8 @@ def extract_repo(repo: Path, lang: str | None = None, verbose: bool = True):
     chapters: list[dict] = []
     current: dict | None = None
     stats = {"files": 0, "blocks": 0, "pages": 0, "footnotes": 0,
-             "images": 0, "unresolved_anchors": 0, "volumes": len(epubs)}
+             "images": 0, "unresolved_anchors": 0, "volumes": len(epubs),
+             "volumes_skipped_corrupt": 0}
     media_out = repo / "content" / lang / "media"
     media_out.mkdir(parents=True, exist_ok=True)
     copied_media = set()
@@ -326,8 +327,17 @@ def extract_repo(repo: Path, lang: str | None = None, verbose: bool = True):
         chapters.append(current)
 
     seq = 0
+    corrupt: list[str] = []
     for vol, epub in enumerate(epubs, 1):
-        with zipfile.ZipFile(epub) as z:
+        try:
+            zf = zipfile.ZipFile(epub)
+        except zipfile.BadZipFile:
+            # A truncated download must not take the whole book down: skip
+            # the volume, record it, and carry on with the readable ones.
+            corrupt.append(epub.name)
+            print(f"[extract] SKIP corrupt volume: {epub.name}")
+            continue
+        with zf as z:
             opf = opf_path(z)
             files, items, nav_href, base = parse_spine(z, opf)
             navs = parse_nav(z, base, nav_href)
@@ -408,6 +418,15 @@ def extract_repo(repo: Path, lang: str | None = None, verbose: bool = True):
                                     continue
                     current["blocks"].append(blk)
                     stats["blocks"] += 1
+
+    stats["volumes_skipped_corrupt"] = len(corrupt)
+    if corrupt and not stats["files"]:
+        raise SystemExit(
+            f"[extract] every volume of {repo.name} is unreadable: "
+            f"{', '.join(corrupt)}")
+    if corrupt:
+        print(f"[extract] {len(corrupt)} corrupt volume(s) skipped: "
+              f"{', '.join(corrupt)}")
 
     # drop chapters that carry no content (TOC entries pointing at a file
     # whose body was already claimed by a deeper entry)

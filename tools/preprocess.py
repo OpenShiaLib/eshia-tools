@@ -37,6 +37,9 @@ BOM = "\ufeff"
 CONTROL_RE = re.compile("[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]")
 JUNK_PARA = re.compile(
     r"^\s*(?:[-\u2013\u2014_=*\u2022]+|\.\.\.|Unknown|undefined|null)\s*$")
+# "1- (1) <note body>" — a footnote printed as a body paragraph
+FN_PARA = re.compile(r"^\s*(\d{1,2})\s*[-\u2013\u2014]\s*\(\1\)\s*(.*)$",
+                     re.S)
 
 
 def norm(s: str) -> str:
@@ -102,6 +105,16 @@ def process(repo: Path, lang: str, dry_run: bool) -> int:
         seen_title_para = False
         ch_footnotes: list = []
 
+        # Footnote bodies this chapter already carries (taken from the
+        # source's title attributes). Calibre also prints each of them as a
+        # body paragraph ("1- (1) ..."), which would render the note twice.
+        attached_bodies = {
+            norm(re.sub(r"^\(\d+\)", "", f.get("text") or ""))
+            for blk in ch["blocks"]
+            for f in (blk.get("footnotes") or [])
+        }
+        attached_bodies.discard("")
+
         for b in ch["blocks"]:
             b = dict(b)
             t = b.get("text") or ""
@@ -118,6 +131,19 @@ def process(repo: Path, lang: str, dry_run: bool) -> int:
                     continue
                 b["text"] = cleaned
                 t = cleaned
+
+            # --- 1b. footnote paragraph duplicated from a title attribute --
+            # "1- (1) في ب و ج ..." whose text is already attached as a
+            # footnote to the paragraph that references it. Keeping both
+            # prints every note twice.
+            if b.get("type") == "p":
+                m = FN_PARA.match(t or "")
+                if m:
+                    body = norm(m.group(2))
+                    if body and body in attached_bodies:
+                        ledger["dropped duplicate footnote paragraph"] += 1
+                        details.append(f"{ch['id']}: note already attached -> {body[:50]!r}")
+                        continue
 
             # --- 2. junk-only paragraphs --------------------------------
             if b.get("type") == "p" and JUNK_PARA.match(t or ""):
@@ -158,6 +184,15 @@ def process(repo: Path, lang: str, dry_run: bool) -> int:
                     b["footnotes"] = kept
                 for f in b["footnotes"]:
                     fx, led = clean_text(f.get("text") or "")
+                    # The source repeats the marker inside the note itself
+                    # ("(1) في ب و ج ..."), while the paragraph already carries
+                    # (1). Drop the copy inside the note; the marker in the
+                    # paragraph stays, so nothing is lost.
+                    ref = str(f.get("ref", "")).strip()
+                    m = re.match(r"^\s*\(" + re.escape(ref) + r"\)\s*", fx)
+                    if ref and m:
+                        fx = fx[m.end():].strip()
+                        led.append("stripped duplicated footnote marker")
                     f["text"] = fx
                     for x in led:
                         ledger[x] += 1

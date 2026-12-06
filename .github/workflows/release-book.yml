@@ -1,0 +1,145 @@
+# Release one book: build every language's PDF + EPUB, attach them to the
+# GitHub Release, and publish the webbook.
+#
+# Trigger:  git tag v1.0.0 && git push --tags
+#
+# Design notes (see skills/book-publishing/SKILL.md):
+#   * each language in content/ is built INDEPENDENTLY
+#   * the EPUB must pass epubcheck before anything is uploaded
+#   * the three builds read content/<lang>/book.json directly; none derives
+#     from another's output
+#
+# NOTE: this workflow is a SKELETON. It has not been run yet — it is part of
+# the stabilisation phase (build and verify on a few light repositories
+# locally first). ConTeXt LMTX is installed in CI on first use, which is the
+# slowest step; cache it.
+
+name: release-book
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write          # create the release and upload assets
+
+jobs:
+  # ---------------------------------------------------------------
+  # 1. build every language that exists under content/
+  # ---------------------------------------------------------------
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # filled dynamically by the prepare job (one job per language)
+        lang: ["ar"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: pip install lxml pyyaml
+
+      # ---- ConTeXt LMTX (only needed for the PDF) -------------------
+      - name: Cache ConTeXt
+        id: ctx-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/context
+          key: context-lmtx-2026.07
+
+      - name: Install ConTeXt LMTX
+        if: steps.ctx-cache.outputs.cache-hit != 'true'
+        run: |
+          cd "$HOME"
+          curl -sL -o install.sh https://install.contextgarden.net/lmtx.sh
+          sh install.sh --destination="$HOME/context"
+
+      # ---- the three builds -----------------------------------------
+      - name: Build EPUB
+        run: |
+          python3 tools/build_epub.py \
+            --repo . --lang "${{ matrix.lang }}" --version "${GITHUB_REF_NAME#v}"
+
+      - name: Validate EPUB with epubcheck
+        run: |
+          curl -sL -o /tmp/epubcheck.zip \
+            https://github.com/w3c/epubcheck/releases/download/v5.1.0/epubcheck-5.1.0.zip
+          unzip -q /tmp/epubcheck.zip -d /tmp
+          java -jar /tmp/epubcheck-5.1.0/epubcheck.jar \
+            "epub/"*"-${{ matrix.lang }}-"*.epub
+
+      - name: Build PDF
+        run: |
+          export PATH="$HOME/context/tex/texmf-linux-64/bin:$PATH"
+          python3 tools/build_pdf.py --repo . --lang "${{ matrix.lang }}"
+
+      - name: Build webbook
+        run: |
+          python3 tools/build_site.py --repo . --skip-install
+          npm install --no-audit --no-fund --userconfig=/dev/null
+          npm run build --prefix site
+
+      - name: Package release
+        run: |
+          python3 tools/build_release.py \
+            --repo . --lang "${{ matrix.lang }}" \
+            --version "${GITHUB_REF_NAME#v}" --validate --skip-site
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.lang }}
+          path: release/**
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------
+  # 2. attach everything to the GitHub Release
+  # ---------------------------------------------------------------
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create release and upload assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes || true
+          # assets are already grouped per language by build_release.py
+          find artifacts -type f \( -name '*.epub' -o -name '*.pdf' \
+             -o -name 'RELEASE.md' -o -name 'SHA256SUMS' \) -print0 \
+            | xargs -0 gh release upload "${GITHUB_REF_NAME}" --clobber
+
+  # ---------------------------------------------------------------
+  # 3. webbook (deploy is host-specific — fill in your target)
+  # ---------------------------------------------------------------
+  webbook:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-audit --no-fund --userconfig=/dev/null --prefix site
+      - run: npm run build --prefix site
+      # TODO: choose a target — GitHub Pages, Cloudflare Pages, Netlify, or rsync.
+      # - uses: actions/upload-pages-artifact@v3
+      #   with: { path: site/dist }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webbook
+          path: site/dist

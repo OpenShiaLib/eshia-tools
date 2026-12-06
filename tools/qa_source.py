@@ -144,6 +144,13 @@ def run_qa(repo: Path, lang: str) -> dict:
                 title_dupes += 1
                 break
 
+        chapter_max_ref = 0
+        for b in blocks:
+            for f in b.get("footnotes") or []:
+                try:
+                    chapter_max_ref = max(chapter_max_ref, int(f.get("ref")))
+                except (TypeError, ValueError):
+                    pass
         for b in blocks:
             if b["type"] != "p":
                 continue
@@ -157,8 +164,13 @@ def run_qa(repo: Path, lang: str) -> dict:
             if REPLACEMENT in t or BOM in t or CONTROL_RE.search(t):
                 bad_char_paras += 1
 
-            refs = set(re.findall(r"\((\d{1,3})\)", t))
             bodies = {str(f.get("ref")) for f in (b.get("footnotes") or [])}
+            # Only numbers that could be footnote markers count as references.
+            # A bare (389) is a page/year citation, not a footnote, and
+            # counting it produced hundreds of false "missing body" findings.
+            ceiling = max([int(x) for x in bodies] + [chapter_max_ref])
+            refs = {r for r in re.findall(r"\((\d{1,3})\)", t)
+                    if int(r) <= ceiling}
             fn_refs += len(refs)
             fn_bodies += len(bodies)
             if refs - bodies:
