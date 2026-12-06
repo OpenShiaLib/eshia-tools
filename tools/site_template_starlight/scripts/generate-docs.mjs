@@ -64,11 +64,17 @@ function renderChapter(ch, index) {
   lines.push('---');
   lines.push('');
 
-  // Notes attached to the heading itself (verse references). They get ids
-  // from the same running counter as body footnotes so a heading note and a
-  // body note can never collide.
-  for (const f of ch.footnotes || []) {
-    notes.push({ uid: nextNoteId(), text: f.text });
+  // Notes attached to the heading itself (verse references). They are shown
+  // as a visible note block: a Markdown footnote definition with no reference
+  // in the body gets dropped by remark, and these have no in-text marker.
+  const headingNotes = (ch.footnotes || []).map((f) => f.text).filter(Boolean);
+  if (headingNotes.length) {
+    // Raw HTML block: Starlight's markdown pipeline is remark, which does
+    // not understand Pandoc's `:::` fenced divs.
+    lines.push('<div class="eshia-heading-notes">');
+    headingNotes.forEach((t, i) => lines.push(`<p>${i + 1}. ${md(t)}</p>`));
+    lines.push('</div>');
+    lines.push('');
   }
 
   for (const b of ch.blocks || []) {
@@ -102,6 +108,12 @@ function renderChapter(ch, index) {
       }
       case 'p': {
         if (!b.text?.trim()) break;
+        // page markers absorbed by a reflow stay citable: show them at the
+        // paragraph that now spans those print pages
+        for (const n of b.pages || []) {
+          lines.push(`<span class="eshia-page" id="p${n}" data-page="${n}">${n}</span>`);
+          lines.push('');
+        }
         let text = md(b.text);
         // Map this block's printed ref numbers to fresh unique ids, then
         // rewrite only the markers that have a body behind them.

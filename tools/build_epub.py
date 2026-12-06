@@ -51,6 +51,7 @@ html[lang="ar"] body, html[lang="fa"] body, html[lang="ur"] body {
 }
 h1 { font-size: 1.4em; text-align: center; margin: 1.2em 0 0.6em; }
 h2 { font-size: 1.1em; margin: 1.4em 0 0.5em; }
+.eshia-heading-notes { font-size: 0.88em; margin: 0 0 1em; padding-inline-start: 1em; border-inline-start: 2px solid #c9c2b4; color: #4a453c; }
 .notes { font-size: 0.85em; margin-top: 2em; border-top: 1px solid #999;
          padding-top: 0.6em; }
 .notes li { margin-bottom: 0.3em; }
@@ -96,7 +97,11 @@ def render_blocks(blocks: list[dict], notes: list[tuple[str, str]]) -> str:
         elif t == "p":
             body = paragraph_html(b, notes)
             if body:
-                out.append(f"<p>{body}</p>")
+                marks = "".join(
+                    f'<span class="pagebreak" epub:type="pagebreak" '
+                    f'id="p{n}" role="doc-pagebreak">{n}</span>'
+                    for n in (b.get("pages") or []))
+                out.append(f"<p>{marks}{body}</p>")
     return "\n".join(out)
 
 
@@ -168,11 +173,19 @@ def build(repo: Path, lang: str, version: str) -> Path:
         if not body.strip() and not ch.get("title"):
             continue
         ctitle = esc_text(ch.get("title") or "")
+        # heading notes are rendered visibly, not as footnotes: they have no
+        # in-text reference, and an unreferenced footnote is dropped/stranded
         chapter_notes = ""
-        for f in ch.get("footnotes") or []:
-            fid = f"chnote-{f.get('ref')}"
-            notes.append((fid, f.get("text", "")))
-        chapter_notes = notes_section(notes)
+        heading_notes = [f.get("text", "") for f in ch.get("footnotes") or []]
+        heading_notes = [h for h in heading_notes if h.strip()]
+        if heading_notes:
+            items = "\n".join(
+                f"<p class=\"eshia-heading-note\">{i+1}. {esc_text(h)}</p>"
+                for i, h in enumerate(heading_notes))
+            chapter_notes = f"<div class=\"eshia-heading-notes\">{items}</div>"
+        # body footnotes are a separate section and must always be emitted
+        chapter_notes = (chapter_notes + "\n" if chapter_notes else "") \
+            + notes_section(notes)
         xhtml = f"""<?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="{lang}" xml:lang="{lang}" dir="{direction}">
