@@ -28,6 +28,49 @@ const SRC = join(repo, 'content');
 const OUT = 'src/content/docs';
 const PUBLIC_DL = 'public/downloads';
 
+
+// Reader-facing strings. Everything the site SAYS must be in the language
+// being viewed — never Persian on an Arabic page (AGENTS.md).
+const UI = {
+  ar: {
+    chapters: (n) => `${n} فصلاً`,
+    pages: (n) => `${n} صفحة طباعية`,
+    notes: (n) => `${n} حاشية`,
+    dlEpub: 'تنزيل EPUB', dlPdf: 'تنزيل PDF',
+    fullToc: (n) => `الفهرست الكامل (${n} فصلاً)`,
+    notice: 'هذا النص يُنشر مجردًا كمرجعٍ للبحث، دون أي حكمٍ على محتواه. نشرُه لا يعني التأييدَ ولا التوصيةَ ولا دعوةً إلى الاعتقاد أو العمل.',
+    read: 'متن الفصل',
+  },
+  fa: {
+    chapters: (n) => `${n} فصل`,
+    pages: (n) => `${n} صفحهٔ چاپی`,
+    notes: (n) => `${n} پاورقی`,
+    dlEpub: 'دانلود EPUB', dlPdf: 'دانلود PDF',
+    fullToc: (n) => `فهرست کامل (${n} فصل)`,
+    notice: 'این متن صرفاً به‌عنوان مرجعِ پژوهشی و بدون داوری دربارهٔ محتوای آن منتشر شده است. انتشار آن به معنای تأیید، توصیه یا دعوت به باور یا عمل نیست.',
+    read: 'متن فصل',
+  },
+  ur: {
+    chapters: (n) => `${n} فصل`,
+    pages: (n) => `${n} صفحاتِ چاپی`,
+    notes: (n) => `${n} پاورقی`,
+    dlEpub: 'ڈاؤن لوڈ EPUB', dlPdf: 'ڈاؤن لوڈ PDF',
+    fullToc: (n) => `مکمل فہرست (${n} فصل)`,
+    notice: 'یہ متن صرف تحقیق کے حوالے کے طور پر شائع کیا گیا ہے؛ اس کا شائع کرنا تائید یا ترغیب نہیں۔',
+    read: 'متنِ فصل',
+  },
+  en: {
+    chapters: (n) => `${n} chapters`,
+    pages: (n) => `${n} print pages`,
+    notes: (n) => `${n} footnotes`,
+    dlEpub: 'Download EPUB', dlPdf: 'Download PDF',
+    fullToc: (n) => `Full contents (${n} chapters)`,
+    notice: 'This text is published purely as a research reference, without judgement of its content. Publication is not endorsement, recommendation, or an invitation to believe or to act.',
+    read: 'Read chapter',
+  },
+};
+const ui = (lang) => UI[lang] ?? UI.en;
+
 // ---------------------------------------------------------------- helpers
 
 /** Escape everything that could make Markdown reinterpret prose. */
@@ -146,17 +189,18 @@ function renderChapter(ch, index) {
 
 function renderIndex(lang, book, title) {
   const chapters = book.chapters || [];
+  const t = ui(lang);
   const slugOf = (i) => `/${lang}/${String(i + 1).padStart(3, '0')}-${chapters[i].id}/`;
 
   // hero actions: Starlight renders these natively from frontmatter
   const actions = [];
   if (existsSync(join(PUBLIC_DL, `${book.slug}-${lang}.epub`))) {
-    actions.push(`    - text: دانلود EPUB
+    actions.push(`    - text: ${t.dlEpub}
       link: /downloads/${book.slug}-${lang}.epub
       icon: download`);
   }
   if (existsSync(join(PUBLIC_DL, `${book.slug}-${lang}.pdf`))) {
-    actions.push(`    - text: دانلود PDF
+    actions.push(`    - text: ${t.dlPdf}
       link: /downloads/${book.slug}-${lang}.pdf
       icon: download`);
   }
@@ -176,7 +220,7 @@ function renderIndex(lang, book, title) {
 
   const details = rest.length
     ? `<details>
-<summary>فهرست کامل (${chapters.length} فصل)</summary>
+<summary>${t.fullToc(chapters.length)}</summary>
 
 <ul>
 ${restHtml}
@@ -191,11 +235,11 @@ description: "Reference archive — publication is not endorsement."
 template: splash
 hero:
   title: "${mdInline(title)}"
-  tagline: "${mdInline(`${chapters.length} فصل · ${book.stats?.pages ?? 0} صفحهٔ چاپی · ${book.stats?.footnotes ?? 0} پاورقی`)}"
+  tagline: "${mdInline(`${t.chapters(chapters.length)} · ${t.pages(book.stats?.pages ?? 0)} · ${t.notes(book.stats?.footnotes ?? 0)}`)}"
 ${actionsBlock}
 ---
 
-**این متن صرفاً به‌عنوان مرجعِ پژوهشی منتشر شده است؛ انتشار آن به معنای تأیید یا توصیه نیست.**
+${t.notice}
 
 ${head}
 ${details}
@@ -215,10 +259,32 @@ function esc(s) {
 // every published site (PURPOSE.md rule 3).
 const PURPOSE = {
   ar: `---
+title: "الهدف والقواعد"
+description: "النشر مرجع، لا تأييد."
+---
+# هدف هذا الأرشيف
+
+هذا مجموعة **أرشيف مرجعي** للنص الأصلي لكتبٍ تكون رخصة نشرها حرة، ليتمكن
+الباحثون من **معرفة الحقيقة من الكتب نفسها** ومن التحقق من الاقتباسات.
+
+## ما ليس هذا النص
+
+- ليس **تأييداً** لمحتواه أو لادعائه أو لاستدلالاته.
+- ليس **توصيةً أو دعوةً** لغيره إلى العمل أو إلى قبول عقيدة.
+- ليس **حُكماً** على مذهبٍ أو فرقةٍ أو جريانٍ أو شخصٍ أو جماعة.
+- ليس **رقابةً** أو حذفاً أو تغييراً في معنى النص.
+- ليس **انتماءً** إلى مؤلفيه أو رواةه أو المؤسسات المصدرية.
+
+> **النشر ليس تأييداً.** النص منقول حرفياً دون أي يدٍ عليه.
+
+التفسير والاستعمال من مسؤولية القارئ. المادة تعود إلى عقودٍ أو قرونٍ ماضية
+ويجب قراءتها في سياقها التاريخي.
+`,
+  fa: `---
 title: "هدف و قواعد"
 description: "انتشار رفرنس است، نه تأیید."
 ---
-# هدف این مخزن
+# هدف این مجموعه
 
 این مجموعه یک **بایگانی رفرنس** از متن اصلی کتاب‌هایی است که مجوز نشر آزاد
 دارند، تا پژوهشگران بتوانند **واقعیت را از خود کتاب** بفهمند و نقل‌قول‌ها را

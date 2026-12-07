@@ -129,6 +129,38 @@ def _count_chapters(repo: Path, lang: str) -> int:
     return len(book.get("chapters", []))
 
 
+
+# remark-footnotes emits an English "Footnotes" heading, and it is listed in
+# Starlight's on-this-page TOC — i.e. it IS visible on a non-English page.
+# Reader-facing text must be in the language being viewed (AGENTS.md), so the
+# label is rewritten per locale after the build.
+FOOTNOTE_LABEL = {
+    "ar": "الحواشي", "fa": "پاورقی‌ها", "ur": "حاشیہ",
+    "en": "Footnotes", "fr": "Notes de bas de page", "es": "Notas al pie",
+    "pt": "Notas de rodapé", "zh": "脚注", "hi": "पादलेख",
+    "ru": "Сноски",
+}
+
+
+def localize_footnote_labels(dist: Path) -> int:
+    """Rewrite the visible footnote heading in every built page."""
+    changed = 0
+    for html in dist.rglob("*.html"):
+        # locale from the path: dist/ar/005-ch-005/index.html
+        parts = html.relative_to(dist).parts
+        locale = parts[0] if len(parts) > 1 else "en"
+        label = FOOTNOTE_LABEL.get(locale)
+        if not label or label == "Footnotes":
+            continue
+        text = html.read_text(encoding="utf-8")
+        if ">Footnotes<" not in text:
+            continue
+        html.write_text(text.replace(">Footnotes<", f">{label}<"),
+                        encoding="utf-8")
+        changed += 1
+    return changed
+
+
 def run(cmd: list[str], cwd: Path, label: str) -> None:
     print(f"[site] {label}: {' '.join(cmd)}")
     env = dict(os.environ)
@@ -215,6 +247,10 @@ def build(repo: Path, *, serve: bool = False, skip_install: bool = False,
     print(res.stdout[-1500:])
 
     dist = site / "dist"
+    if engine == "starlight":
+        n = localize_footnote_labels(dist)
+        if n:
+            print(f"[site] localised the footnote heading in {n} page(s)")
     pages = sum(1 for _ in dist.rglob("*.html"))
     size = sum(f.stat().st_size for f in dist.rglob("*") if f.is_file())
     print(f"[site] OK -> {dist}  ({pages} pages, {size // 1024} KB)")

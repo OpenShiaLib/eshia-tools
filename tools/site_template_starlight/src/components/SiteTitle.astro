@@ -1,0 +1,28 @@
+---
+// Localised site title. Starlight's config only accepts one global `title`,
+// and LocaleConfig has no per-locale override — so the header is rendered by
+// this component instead. Text the reader sees must be in their language
+// (see AGENTS.md, "reader-facing text").
+const T: Record<string, string> = {
+  ar: 'أرشيف Eshia المرجعي',
+  fa: 'بایگانی رفرنس Eshia',
+  ur: 'ارشیفِ مرجع Eshia',
+  en: 'Eshia reference archive',
+  fr: 'Archive de référence Eshia',
+  es: 'Archivo de referencia Eshia',
+  pt: 'Arquivo de referência Eshia',
+  zh: 'Eshia 参考文库',
+  hi: 'Eshia संदर्भ संग्रह',
+  ru: 'Справочный архив Eshia',
+};
+
+// Locale comes from the URL path (/ar/…, /en/…) — no dependency on
+// framework internals, and it stays correct for every generated route.
+const seg = Astro.url.pathname.split('/').filter(Boolean)[0];
+const label = T[seg] ?? T.en;
+---
+<span class="site-title-local">{label}</span>
+
+<style>
+  .site-title-local { font-weight: 700; }
+</style>

@@ -20,7 +20,10 @@ export default defineConfig({
   site: 'https://example.invalid', // overridden per repository at publish time
   integrations: [
     starlight({
-      title: 'Eshia reference archive',
+      // Brand only: it is appended to every <title>. A full English
+      // sentence here would show on Arabic/Persian pages, where reader-facing
+      // text must be in the language being viewed (AGENTS.md).
+      title: 'Eshia',
       description:
         'Reference archive of works with a free publication licence. Publication is not endorsement.',
       defaultLocale: locales.default,
@@ -30,6 +33,11 @@ export default defineConfig({
         ]),
       ),
       customCss: ['./src/styles/eshia.css'],
+      // Starlight's `title` is global and LocaleConfig has no per-locale
+      // title, so the header is localised by our own component.
+      components: {
+        SiteTitle: './src/components/SiteTitle.astro',
+      },
       // No explicit sidebar: Starlight derives it from the generated files,
       // ordered by frontmatter `order`, so it can never drift from
       // content/<lang>/book.json.
