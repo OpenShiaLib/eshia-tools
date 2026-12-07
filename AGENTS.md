@@ -80,6 +80,20 @@ Goal: web publication first, then printable PDF, then translations — so resear
       **آبجکت‌های گیت** پُر می‌شود (نه `git checkout`، نه cloneٔ دوم، نه
       فضای دائمی). `available_langs()` هم شاخه‌ها را می‌شمارد، پس سایت،
       EPUB و PDF همهٔ زبان‌ها را بدون جابه‌جایی دستی می‌بینند.
+12. **خروجی‌های باینری در GitHub Releases، نه در گیت.** `EPUB` و `PDF`
+    **اشتقاقی‌اند، نه منبعِ حقیقت** — پس در **هیچ** مخزنی (حتی مخازنِ
+    پایلوت) کامیت نمی‌شوند:
+    - نادیده گرفته‌شده در `.gitignore`: `epub/`, `pdf/`, `release/`,
+      `site/public/downloads/` و `content/*/book.md`.
+    - **استثنا: `source/*.epub` همیشه track می‌شود** — آن‌ها مبدأِ کارند،
+      نه خروجی.
+    - انتشار با `tools/publish_exports.py` روی یک ریلیزِ غلتانِ
+      `latest-exports`، با **نامِ داراییِ بدونِ نسخه**
+      (`<slug>-<lang>.epub` / `<slug>-<lang>.pdf`) تا لینک‌ها از نسخه‌ای
+      به نسخهٔ بعد نشکنند.
+    - دکمه‌های دانلودِ سایت مستقیماً به
+      `https://github.com/<owner>/<repo>/releases/latest/download/<asset>`
+      اشاره می‌کنند و **هیچ فایلی را داخلِ مخزن کپی نمی‌کنند.**
 
 ## ساختار مخزن / Repo layout
 
