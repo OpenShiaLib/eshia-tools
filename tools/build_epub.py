@@ -56,9 +56,8 @@ h2 { font-size: 1.1em; margin: 1.4em 0 0.5em; }
          padding-top: 0.6em; }
 .notes li { margin-bottom: 0.3em; }
 a.noteref { text-decoration: none; vertical-align: super; font-size: 0.75em; }
-.pagebreak { font-size: 0.8em; color: #777; display: block; text-align: center;
-             margin: 0.8em 0; }
-.sep { text-align: center; color: #7a5c2e; margin: 1em 0; }
+/* Print page markers and the printer's rules are not rendered: an EPUB is a
+   reflowable flow. The anchors stay in the markup (empty, zero footprint). */
 .notice { font-size: 0.9em; background: #f5f0e6; padding: 0.8em;
           margin: 1.5em 0; }
 .meta { text-align: center; color: #555; font-size: 0.9em; }
@@ -82,15 +81,20 @@ def render_blocks(blocks: list[dict], notes: list[tuple[str, str]]) -> str:
         t = b.get("type")
         if t == "page":
             n = b.get("n")
+            # An EPUB is a reflowable flow: no print page numbers are shown.
+            # The anchor stays (empty, zero visual footprint) so the print
+            # edition remains citable and the page list stays valid.
             out.append(
-                f'<span class="pagebreak" epub:type="pagebreak" '
-                f'id="p{n}">{n}</span>')
+                f'<span epub:type="pagebreak" '
+                f'id="p{n}" role="doc-pagebreak"></span>')
         elif t == "h":
             txt = b.get("text", "").strip()
             if txt:
                 out.append(f"<h2>{esc_text(txt)}</h2>")
         elif t == "hr":
-            out.append('<p class="sep" aria-hidden="true">&#x066D;</p>')
+            # The source's <hr> closes a printed page; rendering it would
+            # chop the flow the same way the page numbers do. Data untouched.
+            continue
         elif t == "image":
             alt = b.get("alt") or ""
             out.append(f"<p><em>[{esc_text(alt)}]</em></p>")
@@ -98,8 +102,8 @@ def render_blocks(blocks: list[dict], notes: list[tuple[str, str]]) -> str:
             body = paragraph_html(b, notes)
             if body:
                 marks = "".join(
-                    f'<span class="pagebreak" epub:type="pagebreak" '
-                    f'id="p{n}" role="doc-pagebreak">{n}</span>'
+                    f'<span epub:type="pagebreak" '
+                    f'id="p{n}" role="doc-pagebreak"></span>'
                     for n in (b.get("pages") or []))
                 out.append(f"<p>{marks}{body}</p>")
     return "\n".join(out)

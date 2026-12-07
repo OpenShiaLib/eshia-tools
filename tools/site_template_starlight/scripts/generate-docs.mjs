@@ -40,6 +40,8 @@ const UI = {
     fullToc: (n) => `الفهرست الكامل (${n} فصلاً)`,
     notice: 'هذا النص يُنشر مجردًا كمرجعٍ للبحث، دون أي حكمٍ على محتواه. نشرُه لا يعني التأييدَ ولا التوصيةَ ولا دعوةً إلى الاعتقاد أو العمل.',
     read: 'متن الفصل',
+    notYet: 'هذه اللغة لم تُترجم بعد.',
+    readOriginal: 'اقرأ النص الأصلي',
   },
   fa: {
     chapters: (n) => `${n} فصل`,
@@ -49,6 +51,8 @@ const UI = {
     fullToc: (n) => `فهرست کامل (${n} فصل)`,
     notice: 'این متن صرفاً به‌عنوان مرجعِ پژوهشی و بدون داوری دربارهٔ محتوای آن منتشر شده است. انتشار آن به معنای تأیید، توصیه یا دعوت به باور یا عمل نیست.',
     read: 'متن فصل',
+    notYet: 'این زبان هنوز ترجمه نشده است.',
+    readOriginal: 'خواندن متن اصلی',
   },
   ur: {
     chapters: (n) => `${n} فصل`,
@@ -58,6 +62,74 @@ const UI = {
     fullToc: (n) => `مکمل فہرست (${n} فصل)`,
     notice: 'یہ متن صرف تحقیق کے حوالے کے طور پر شائع کیا گیا ہے؛ اس کا شائع کرنا تائید یا ترغیب نہیں۔',
     read: 'متنِ فصل',
+    notYet: 'یہ زبان ابھی ترجمہ نہیں ہوئی۔',
+    readOriginal: 'اصل متن پڑھیں',
+  },
+  fr: {
+    chapters: (n) => `${n} chapitres`,
+    pages: (n) => `${n} pages imprimées`,
+    notes: (n) => `${n} notes`,
+    dlEpub: 'Télécharger EPUB', dlPdf: 'Télécharger PDF',
+    fullToc: (n) => `Sommaire complet (${n} chapitres)`,
+    notice: "Ce texte est publié uniquement comme référence de recherche, sans jugement de son contenu. Publier ne vaut pas approbation, recommandation ou invitation à croire ou à agir.",
+    read: 'Lire le chapitre',
+    notYet: "Cette langue n'est pas encore traduite.",
+    readOriginal: "Lire le texte original",
+  },
+  es: {
+    chapters: (n) => `${n} capítulos`,
+    pages: (n) => `${n} páginas impresas`,
+    notes: (n) => `${n} notas`,
+    dlEpub: 'Descargar EPUB', dlPdf: 'Descargar PDF',
+    fullToc: (n) => `Índice completo (${n} capítulos)`,
+    notice: 'Este texto se publica únicamente como referencia de investigación, sin juicio sobre su contenido. Publicar no es aprobación, recomendación ni invitación a creer o actuar.',
+    read: 'Leer el capítulo',
+    notYet: 'Este idioma aún no está traducido.',
+    readOriginal: 'Leer el texto original',
+  },
+  pt: {
+    chapters: (n) => `${n} capítulos`,
+    pages: (n) => `${n} páginas impressas`,
+    notes: (n) => `${n} notas`,
+    dlEpub: 'Baixar EPUB', dlPdf: 'Baixar PDF',
+    fullToc: (n) => `Índice completo (${n} capítulos)`,
+    notice: 'Este texto é publicado apenas como referência de pesquisa, sem julgamento do seu conteúdo. Publicar não é aprovação, recomendação nem convite para crer ou agir.',
+    read: 'Ler o capítulo',
+    notYet: 'Este idioma ainda não foi traduzido.',
+    readOriginal: 'Ler o texto original',
+  },
+  ru: {
+    chapters: (n) => `${n} глав`,
+    pages: (n) => `${n} страниц печатного издания`,
+    notes: (n) => `${n} сносок`,
+    dlEpub: 'Скачать EPUB', dlPdf: 'Скачать PDF',
+    fullToc: (n) => `Полное оглавление (${n} глав)`,
+    notice: 'Этот текст публикуется исключительно как исследовательский источник, без оценки его содержания. Публикация не является одобрением, рекомендацией или призывом верить или действовать.',
+    read: 'Читать главу',
+    notYet: 'Этот язык ещё не переведён.',
+    readOriginal: 'Читать оригинал',
+  },
+  zh: {
+    chapters: (n) => `${n} 章`,
+    pages: (n) => `${n} 印刷页`,
+    notes: (n) => `${n} 注释`,
+    dlEpub: '下载 EPUB', dlPdf: '下载 PDF',
+    fullToc: (n) => `完整目录（${n} 章）`,
+    notice: '本书仅作为研究参考出版，不对其内容作任何评判。出版不等于认可、推荐，也不构成信仰或行动的号召。',
+    read: '阅读本章',
+    notYet: '此语言尚未翻译。',
+    readOriginal: '阅读原文',
+  },
+  hi: {
+    chapters: (n) => `${n} अध्याय`,
+    pages: (n) => `${n} मुद्रित पृष्ठ`,
+    notes: (n) => `${n} टिप्पणियाँ`,
+    dlEpub: 'EPUB डाउनलोड करें', dlPdf: 'PDF डाउनलोड करें',
+    fullToc: (n) => `पूरी सूची (${n} अध्याय)`,
+    notice: 'यह पाठ केवल अनुसंधान संदर्भ के रूप में प्रकाशित है, इसकी सामग्री पर कोई निर्णय नहीं। प्रकाशन स्वीकृति, अनुशंसा या विश्वास/कर्म का आमंत्रण नहीं है।',
+    read: 'अध्याय पढ़ें',
+    notYet: 'यह भाषा अभी अनूदित नहीं हुई है।',
+    readOriginal: 'मूल पाठ पढ़ें',
   },
   en: {
     chapters: (n) => `${n} chapters`,
@@ -67,6 +139,8 @@ const UI = {
     fullToc: (n) => `Full contents (${n} chapters)`,
     notice: 'This text is published purely as a research reference, without judgement of its content. Publication is not endorsement, recommendation, or an invitation to believe or to act.',
     read: 'Read chapter',
+    notYet: 'This language is not translated yet.',
+    readOriginal: 'Read the original text',
   },
 };
 const ui = (lang) => UI[lang] ?? UI.en;
@@ -123,9 +197,10 @@ function renderChapter(ch, index) {
   for (const b of ch.blocks || []) {
     switch (b.type) {
       case 'page': {
-        // citation anchor: keeps the link to the printed edition
-        lines.push(`<span class="eshia-page" id="p${b.n}" data-page="${b.n}">${b.n}</span>`);
-        lines.push('');
+        // Web is a pure text flow: print pagination is not rendered here.
+        // The marker itself stays untouched in content/<lang>/book.json and
+        // is rendered only by build_pdf.py (margin note), which owns
+        // pagination. See AGENTS.md, "flow invariance".
         break;
       }
       case 'h': {
@@ -139,9 +214,9 @@ function renderChapter(ch, index) {
         break;
       }
       case 'hr': {
-        lines.push('');
-        lines.push('* * *');
-        lines.push('');
+        // The source's <hr> sits right after a print page number — it is the
+        // printer's rule closing that printed page, not a content separator.
+        // Rendering it would chop the flow exactly like the page numbers.
         break;
       }
       case 'image': {
@@ -151,12 +226,8 @@ function renderChapter(ch, index) {
       }
       case 'p': {
         if (!b.text?.trim()) break;
-        // page markers absorbed by a reflow stay citable: show them at the
-        // paragraph that now spans those print pages
-        for (const n of b.pages || []) {
-          lines.push(`<span class="eshia-page" id="p${n}" data-page="${n}">${n}</span>`);
-          lines.push('');
-        }
+        // Page markers absorbed by a reflow are data only — not rendered,
+        // for the same reason as the standalone `page` blocks above.
         let text = md(b.text);
         // Map this block's printed ref numbers to fresh unique ids, then
         // rewrite only the markers that have a body behind them.
@@ -334,23 +405,33 @@ if (existsSync(OUT)) rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 mkdirSync(PUBLIC_DL, { recursive: true });
 
-const langs = [];
-for (const entry of ['ar', 'fa', 'en', 'fr', 'es', 'pt', 'ru', 'zh', 'hi', 'ur']) {
+const ALL = ['ar', 'fa', 'ur', 'en', 'fr', 'es', 'pt', 'ru', 'zh', 'hi'];
+const SOURCE = 'ar'; // the language the text was extracted in
+
+// Languages that actually have translated content…
+const have = [];
+for (const entry of ALL) {
   const p = join(SRC, entry, 'book.json');
   if (!existsSync(p)) continue;
   const book = JSON.parse(readFileSync(p, 'utf8'));
   if (!Array.isArray(book.chapters) || !book.chapters.length) continue;
-  langs.push({ lang: entry, book });
+  have.push({ lang: entry, book });
 }
 
-if (!langs.length) {
+if (!have.length) {
   console.error('[generate-docs] no content/*/book.json found under', SRC);
   process.exit(1);
 }
 
-// Locales must be declared from what EXISTS. Declaring all ten up front makes
-// Starlight fall back to the default locale's content, so /ur/ would publish
-// the Arabic text labelled as Urdu.
+// …and every language of the collection, so the switcher is complete.
+const book = have[0].book;
+const langs = ALL.map((lang) => ({ lang, book, translated: have.some(
+  (h) => h.lang === lang) }));
+const available = have.map((h) => h.lang);
+
+// Every language of the collection gets a locale, so the switcher behaves
+// like Wikipedia's: present on every page. Languages without translated text
+// receive placeholder pages below rather than falling back to Arabic.
 const META = {
   ar: ['العربية', 'rtl'], fa: ['فارسی', 'rtl'], ur: ['اردو', 'rtl'],
   en: ['English', 'ltr'], fr: ['Français', 'ltr'], es: ['Español', 'ltr'],
@@ -361,39 +442,70 @@ mkdirSync('src/data', { recursive: true });
 writeFileSync(
   'src/data/locales.json',
   JSON.stringify(
-    { default: langs[0].lang, locales: Object.fromEntries(
+    { default: SOURCE, locales: Object.fromEntries(
       langs.map(({ lang }) => [lang, { label: META[lang]?.[0] ?? lang.toUpperCase(),
-                                      dir: META[lang]?.[1] ?? 'ltr' }])) },
+                                      dir: META[lang]?.[1] ?? 'ltr',
+                                      translated: lang !== SOURCE
+                                        && available.includes(lang) }])) },
     null, 2),
   'utf8');
 console.log(`[generate-docs] locales: ${langs.map((l) => l.lang).join(', ')}`);
+console.log(`[generate-docs] translated: ${available.join(', ')}`);
 
-for (const { lang, book } of langs) {
+for (const { lang, translated } of langs) {
+  const t = ui(lang);
   const dir = join(OUT, lang);
   mkdirSync(dir, { recursive: true });
+
+  // A language whose text is not translated yet still gets every route, so
+  // the switcher never 404s — but it must NOT show the source text under a
+  // foreign label. Each page says so and links to the original.
+  if (!translated) {
+    const stub = (title, body) =>
+      `---\ntitle: "${mdInline(title)}"\ndescription: "${mdInline(t.notYet)}"\n---\n${body}\n`;
+    const toOriginal = (slug) =>
+      `> **${t.notYet}**\n>\n> [${t.readOriginal}](/${SOURCE}/${slug})\n`;
+
+    writeFileSync(join(dir, 'index.md'),
+      stub(book.title || book.slug,
+        `# ${mdInline(book.title || book.slug)}\n\n${toOriginal('')}`), 'utf8');
+    writeFileSync(join(dir, 'purpose.md'),
+      stub(t.notYet, `${t.notice}\n\n${toOriginal('purpose')}`), 'utf8');
+
+    book.chapters.forEach((ch, i) => {
+      const slug = `${String(i + 1).padStart(3, '0')}-${ch.id}`;
+      writeFileSync(join(dir, `${slug}.md`),
+        stub(ch.title || ch.id, toOriginal(slug)), 'utf8');
+    });
+    console.log(`[generate-docs] ${lang}: not translated yet -> ${dir}`
+                + ` (${book.chapters.length} placeholder pages)`);
+    continue;
+  }
+
+  const my = have.find((h) => h.lang === lang).book;
 
   // Copy any built release artifacts so the site can offer downloads.
   // Filenames carry a version suffix (…-ar-1.0.0.epub), so match by glob.
   const wanted = { epub: join(repo, 'epub'), pdf: join(repo, 'pdf') };
-  for (const [ext, dir] of Object.entries(wanted)) {
-    if (!existsSync(dir)) continue;
-    const hit = readdirSync(dir)
-      .filter((f) => f.endsWith(`.${ext}`) && f.startsWith(`${book.slug}-${lang}`))
+  for (const [ext, d] of Object.entries(wanted)) {
+    if (!existsSync(d)) continue;
+    const hit = readdirSync(d)
+      .filter((f) => f.endsWith(`.${ext}`) && f.startsWith(`${my.slug}-${lang}`))
       .sort()
       .pop();
     if (!hit) continue;
-    copyFileSync(join(dir, hit), join(PUBLIC_DL, `${book.slug}-${lang}.${ext}`));
+    copyFileSync(join(d, hit), join(PUBLIC_DL, `${my.slug}-${lang}.${ext}`));
     console.log(`[generate-docs] ${lang}: download available -> ${hit}`);
   }
 
-  const title = book.chapters.find((c) => c.title)?.title || book.slug;
-  writeFileSync(join(dir, 'index.md'), renderIndex(lang, book, title), 'utf8');
+  const title = my.chapters.find((c) => c.title)?.title || my.slug;
+  writeFileSync(join(dir, 'index.md'), renderIndex(lang, my, title), 'utf8');
   writeFileSync(join(dir, 'purpose.md'), PURPOSE[lang] || PURPOSE.en, 'utf8');
 
-  book.chapters.forEach((ch, i) => {
+  my.chapters.forEach((ch, i) => {
     const slug = `${String(i + 1).padStart(3, '0')}-${ch.id}`;
     writeFileSync(join(dir, `${slug}.md`), renderChapter(ch, i), 'utf8');
   });
 
-  console.log(`[generate-docs] ${lang}: ${book.chapters.length} chapters -> ${dir}`);
+  console.log(`[generate-docs] ${lang}: ${my.chapters.length} chapters -> ${dir}`);
 }

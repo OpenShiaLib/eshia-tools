@@ -28,18 +28,8 @@ html[lang='ur'] .sl-markdown-content {
   widows: 3;
 }
 
-/* ---- original print page markers (citation anchors) ------------------ */
-.eshia-page {
-  display: block;
-  font-family: system-ui, sans-serif;
-  font-size: 0.72rem;
-  letter-spacing: 0.04em;
-  color: var(--sl-color-gray-4);
-  border-block-start: 1px dashed var(--sl-color-gray-3);
-  padding-block-start: 0.25rem;
-  margin-block: 1.5rem;
-  user-select: all;
-}
+/* Print page markers are not rendered on the web — see AGENTS.md
+   "flow invariance". Their styling used to live here. */
 
 /* ---- separators between units (hadith, entries) --------------------- */
 .sl-markdown-content hr {
