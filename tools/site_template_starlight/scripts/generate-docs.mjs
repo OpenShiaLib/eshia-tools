@@ -14,7 +14,6 @@
 
 import {
   readFileSync, writeFileSync, mkdirSync, rmSync, existsSync,
-  copyFileSync, readdirSync,
 } from 'node:fs';
 import { join, dirname } from 'node:path';
 
@@ -30,7 +29,13 @@ const SRC = join(repo, 'content');
 // then the cache. Never a checkout, never a second clone.
 const CACHE = join(repo, '.langcache');
 const OUT = 'src/content/docs';
-const PUBLIC_DL = 'public/downloads';
+// Derived binaries (EPUB/PDF) never enter git — they live in a rolling
+// GitHub Release with stable asset names, so the buttons below keep working
+// across versions. See tools/publish_exports.py.
+const OWNER = process.env.ESHIA_GITHUB_OWNER || 'OpenShiaLib';
+const releaseUrl = (slug, lang, ext) =>
+  `https://github.com/${OWNER}/${slug}/releases/latest/download/`
+  + `${slug}-${lang}.${ext}`;
 
 
 // Reader-facing strings. Everything the site SAYS must be in the language
@@ -267,18 +272,17 @@ function renderIndex(lang, book, title) {
   const t = ui(lang);
   const slugOf = (i) => `/${lang}/${String(i + 1).padStart(3, '0')}-${chapters[i].id}/`;
 
-  // hero actions: Starlight renders these natively from frontmatter
-  const actions = [];
-  if (existsSync(join(PUBLIC_DL, `${book.slug}-${lang}.epub`))) {
-    actions.push(`    - text: ${t.dlEpub}
-      link: /downloads/${book.slug}-${lang}.epub
-      icon: download`);
-  }
-  if (existsSync(join(PUBLIC_DL, `${book.slug}-${lang}.pdf`))) {
-    actions.push(`    - text: ${t.dlPdf}
-      link: /downloads/${book.slug}-${lang}.pdf
-      icon: download`);
-  }
+  // hero actions: Starlight renders these natively from frontmatter.
+  // Both always appear — the assets are published to GitHub Releases by
+  // tools/publish_exports.py rather than copied into the repository.
+  const actions = [
+    `    - text: ${t.dlEpub}
+      link: ${releaseUrl(book.slug, lang, 'epub')}
+      icon: download`,
+    `    - text: ${t.dlPdf}
+      link: ${releaseUrl(book.slug, lang, 'pdf')}
+      icon: download`,
+  ];
   const actionsBlock = actions.length ? `  actions:\n${actions.join('\n')}` : '';
 
   // Plain Markdown only. This file is `.md`, not `.mdx`: ESM imports are not
@@ -407,7 +411,6 @@ back decades or centuries and must be read in its historical context.
 
 if (existsSync(OUT)) rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
-mkdirSync(PUBLIC_DL, { recursive: true });
 
 const ALL = ['ar', 'fa', 'ur', 'en', 'fr', 'es', 'pt', 'ru', 'zh', 'hi'];
 const SOURCE = 'ar'; // the language the text was extracted in
@@ -522,20 +525,6 @@ for (const { lang, translated } of langs) {
   }
 
   const my = have.find((h) => h.lang === lang).book;
-
-  // Copy any built release artifacts so the site can offer downloads.
-  // Filenames carry a version suffix (…-ar-1.0.0.epub), so match by glob.
-  const wanted = { epub: join(repo, 'epub'), pdf: join(repo, 'pdf') };
-  for (const [ext, d] of Object.entries(wanted)) {
-    if (!existsSync(d)) continue;
-    const hit = readdirSync(d)
-      .filter((f) => f.endsWith(`.${ext}`) && f.startsWith(`${my.slug}-${lang}`))
-      .sort()
-      .pop();
-    if (!hit) continue;
-    copyFileSync(join(d, hit), join(PUBLIC_DL, `${my.slug}-${lang}.${ext}`));
-    console.log(`[generate-docs] ${lang}: download available -> ${hit}`);
-  }
 
   const title = my.chapters.find((c) => c.title)?.title || my.slug;
   writeFileSync(join(dir, 'index.md'), renderIndex(lang, my, title), 'utf8');

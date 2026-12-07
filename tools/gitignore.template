@@ -15,6 +15,11 @@ pdf/
 epub/
 release/
 
+# ---- derived binaries live in GitHub Releases, never in git -------------
+# EPUB and PDF are outputs, not the source of truth: content/ is. They are
+# published with tools/publish_exports.py and linked from the webbook.
+site/public/downloads/
+
 # ---- webbook: the Astro project IS tracked, only its build output is not
 # GitHub Actions needs site/ in the repository to build the webbook
 # (.github/workflows/deploy-pages.yml). node_modules and dist stay out.
