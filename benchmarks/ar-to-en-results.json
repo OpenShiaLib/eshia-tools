@@ -1,0 +1,156 @@
+{
+  "source": "/home/seyal/Eshia-books/masar-al-shia",
+  "prompt": "Translate the following Arabic text into natural, idiomatic, literary English.\n\nRequirements:\n- Faithful to the Arabic: no omission and no addition. Everything in the source must appear in the translation, including numbers and reference markers in parentheses.\n- Preserve the paragraph structure exactly as given (one source paragraph = one English paragraph).\n- Where culture-specific or historical terms occur, find precise equivalents; do not paraphrase them away.\n- Output ONLY the English translation. No preamble, no introduction, no explanation, no commentary, no notes, no headings.\n\n<ARABIC>\n{text}\n</ARABIC>",
+  "samples": [
+    {
+      "label": "sample-1-literary",
+      "chapter": "شهر رجب",
+      "chapter_id": "ch-015",
+      "blocks": [
+        1,
+        2
+      ],
+      "arabic": "شهر رجب هو آخر أشهر الحرم في السنة على الترتيب الذي قد دمنا، وبينا أن أول شهورها شهر رمضان. وهو شهر عظيم البركة، شريف، لم تزل الجاهلية تعظمه قبل مجئ الاسلام، ثم تأكد شرفه وعظمه في شريعة النبي صلى الله عليه وآله. وهو الشهر الأصم، وإنما سمي بذلك لأن العرب لم تكن تغير (1) فيه، ولا ترى الحرب وسفك الدماء، وكان لا يسمع فيه حركة السلاح، ولا صهيل الخيل، ولا أصوات الرجال في اللقاء والاجتماع.\n\nويستحب صيامه، فقد روي عن أمير المؤمنين عليه السلام أنه كان يصومه ويقول: رجب شهري، وشعبان شهر رسول الله صلى الله عليه وآله، وشهر رمضان شهر الله عز وجل (2).",
+      "arabic_words": 105,
+      "paragraphs": 2,
+      "exercises": "Literary / descriptive prose: epithet and etymology (الشهر الأصم), triple parallel negation, and the triadic hadith formulation."
+    },
+    {
+      "label": "sample-2-complex",
+      "chapter": "الاهداء",
+      "chapter_id": "ch-004",
+      "blocks": [
+        68,
+        69,
+        70
+      ],
+      "arabic": "هذا الباب (1)، من حلية أهل الإيمان، ومما يقبح إغفاله بأهل الفضل والإيمان.\n\nولم يزل الصالحون من هذه العصابة - حرسها الله - على مرور الأوقات يراعون هذه التواريخ، لإقامة العبادات فيها، والقرب بالطاعات، واستعمال ما يلزم العمل به في الأيام، (2) المذكورات، وإقامة حدود الدين في فرق ما بين أوقات المسار والأحزان.\n\nوقد كان بعض مشايخنا من أهل النقل - وفقهم الله - (3) رسم في هذا المعنى طرفا يسيرا لم يأت به على ما في النفس من الإيثار، وأخل بجمهور ما يراد العمل منه (4) لما كان عليه من الاختصار، وأنا بمشيئة الله وعونه، مثبت في هذا الكتاب، أبوابا تحتوي على ما سلف مما (5) ذكرناه، وتتضمن من الزيادة ما يعظم الفائدة به لمن تأمله وتبينه وقرأه، (6) فإذا (7) انتهيت في كل فصل منه إلى ذكر الأعمال، شرحت منها ما كان القول مفيدا له على الإيجاز، وبينت عن كل عمل أعرب (8) الخبر عنه",
+      "arabic_words": 147,
+      "paragraphs": 3,
+      "exercises": "Complex conceptual prose: long compound sentences, nested relative clauses and pronoun references, abstract fiqh vocabulary, parenthetical notes and numeric reference markers."
+    },
+    {
+      "label": "sample-3-narrative",
+      "chapter": "شهر ربيع الأول",
+      "chapter_id": "ch-011",
+      "blocks": [
+        2,
+        3
+      ],
+      "arabic": "وفيها كان مبيت أمير المؤمنين علي بن أبي طالب عليه السلام على فراش رسول الله صلى الله عليه وآله ومواساته له بنفسه، حتى نجا عليه السلام من عدوه، فحاز بذلك أمير المؤمنين عليه السلام شرف الدنيا والدين، وأنزل الله تعالى مدحه لذلك في القرآن المبين (1)، وهي ليلة فيها عظيمة الفخر لمولى (2) المؤمنين، بما يوجب (3) مسرة أوليائه المخلصين.\n\nوفي صبيحة هذه الليلة صار المشركون إلى باب الغار عند ارتفاع النهار لطلب النبي صلى الله عليه وآله، فستره الله تعالى عنهم، وقلق أبو بكر بن أبي قحافة - وكان معه في الغار - بمصيرهم إلى بابه، وظن أنهم سيدركونه، فحزن لذلك وجزع، فسكنه النبي صلى الله عليه وآله، ورفق به، وقوى نفسه بما وعده من النجاة منهم، وتمام الهجرة له.",
+      "arabic_words": 121,
+      "paragraphs": 2,
+      "exercises": "Fluent narrative with reported speech and emotion — tests idiomatic English and story tone."
+    }
+  ],
+  "runs": [
+    {
+      "model": "opencode-go/qwen3.8-flash",
+      "sample": "sample-1-literary",
+      "latency_s": 82.6,
+      "attempts": 1,
+      "error": null,
+      "translation": "The month of Rajab is the last of the Sacred Months in the year, according to the order we have set out, and we have made clear that the first of its months is Ramadan. It is a noble month of great blessing; the Age of Ignorance had not ceased to magnify it before the advent of Islam, and its nobility and greatness were then confirmed in the Sharia of the Prophet, God bless him and his household. It is the Silent Month, and it was named so only because the Arabs would not make raids (1) in it, nor would they look upon war and the shedding of blood; in it the stirring of weapons was not heard, nor the neighing of horses, nor the voices of men in encounter and assembly.\n\nIt is recommended to fast in it, for it has been narrated from the Commander of the Faithful, peace be upon him, that he used to fast it and say: Rajab is my month, Sha'ban is the month of the Messenger of God, God bless him and his household, and the month of Ramadan is the month of God, Mighty and Majestic (2).",
+      "output_words": 196
+    },
+    {
+      "model": "opencode-go/qwen3.8-flash",
+      "sample": "sample-2-complex",
+      "latency_s": 160.0,
+      "attempts": 1,
+      "error": null,
+      "translation": "This chapter (1) is part of the adornment of the people of faith, and among the things it would be unseemly for the people of virtue and faith to neglect.\n\nThe righteous among this company—may God guard it—have never ceased, with the passing of times, to observe these dates, to establish acts of worship in them, to draw near through acts of obedience, to put into practice what must be done on the days (2) mentioned, and to uphold the bounds of religion in distinguishing between times of joy and times of grief.\n\nIndeed, some of our masters among the people of transmitted reports—may God grant them success—(3) outlined in this connection only a slight portion, which did not fulfill what the heart would prefer, and neglected the greater part of what was intended to be acted upon (4), owing to the brevity to which it was confined. I, by God’s will and help, set down in this book chapters containing what has gone before of what (5) we have mentioned, and including such additions as magnify the benefit for whoever ponders it, discerns it, and reads it, (6) so when (7) you come, in each chapter thereof, to the mention of deeds, I explain of them whatever can be usefully stated in brief, and I make clear every deed about which the report speaks plainly (8).",
+      "output_words": 227
+    },
+    {
+      "model": "opencode-go/qwen3.8-flash",
+      "sample": "sample-3-narrative",
+      "latency_s": 314.1,
+      "attempts": 1,
+      "error": null,
+      "translation": "And on that night, the Commander of the Faithful, Ali ibn Abi Talib (peace be upon him), lay upon the bed of the Messenger of God (God bless him and his progeny), offering his own life for him, until the Messenger, peace be upon him, escaped from his enemy. Thereby the Commander of the Faithful (peace be upon him) won the honor of this world and of religion, and God the Most High revealed praise of him for that in the Clear Qur'an (1). And it is a night of great glory for the master (2) of the faithful, because of what necessitates (3) the delight of his sincere friends.\n\nAnd on the morning of this night, the polytheists went to the mouth of the cave when the sun had risen high, seeking the Prophet (God bless him and his progeny), and God the Most High concealed him from them. Abu Bakr ibn Abi Quhafa—and he was with him in the cave—became anxious at their coming to its entrance, and thought that they would overtake him. He was grieved thereby and alarmed, and the Prophet (God bless him and his progeny) calmed him, treated him gently, and strengthened his spirit with what he promised him of deliverance from them and the completion of his Hijra.",
+      "output_words": 215
+    },
+    {
+      "model": "opencode-go/subq-savant-1.4-free",
+      "sample": "sample-1-literary",
+      "latency_s": 122.9,
+      "attempts": 1,
+      "error": null,
+      "translation": "The month of Rajab is the last of the sacred months of the year according to the order we have already set out, and we have explained that the first of its months is the month of Ramadan. It is a month of great blessing, noble; the Age of Ignorance had never ceased to venerate it before the coming of Islam, and then its nobility and greatness were confirmed in the law of the Prophet, peace and blessings be upon him and his family. It is the Deaf Month, and it was named that only because the Arabs would not raid in it (1), nor would war and bloodshed be seen, and in it could be heard neither the movement of weapons, nor the neighing of horses, nor the voices of men in encounter and assembly.\n\nFasting in it is recommended, for it has been narrated from the Commander of the Faithful, peace be upon him, that he used to fast it and say: Rajab is my month, Sha'ban is the month of the Messenger of God, peace and blessings be upon him and his family, and the month of Ramadan is the month of God, Mighty and Majestic (2).",
+      "output_words": 200
+    },
+    {
+      "model": "opencode-go/subq-savant-1.4-free",
+      "sample": "sample-2-complex",
+      "latency_s": 112.3,
+      "attempts": 1,
+      "error": null,
+      "translation": "This chapter (1) is part of the ornament of the people of faith, and of that which it ill becomes the people of excellence and faith to neglect.\n\nThe righteous of this company—may God guard it—have never ceased, through the passing of the times, to observe these dates, to establish the acts of worship at them, to seek nearness through acts of obedience, to apply what must be applied in the days (2) mentioned, and to uphold the bounds of the religion in what distinguishes the times of joy from those of grief.\n\nSome of our elders among the people of transmission—may God grant them success (3)—had sketched on this subject a brief outline that did not attain to what the soul prefers, and had omitted the bulk of what was meant to be put into practice from it (4), because of his concision. And I, by the will and help of God, am setting down in this book chapters containing what has gone before of what (5) we have mentioned, and comprising such addition as makes the benefit great for whoever ponders it, examines it, and reads it (6). And when (7) I reach, in each chapter of it, the mention of deeds, I explain, concisely, such of them as it is useful to speak of, and I make clear, concerning every deed, what the report has set forth (8) about it.",
+      "output_words": 233
+    },
+    {
+      "model": "opencode-go/subq-savant-1.4-free",
+      "sample": "sample-3-narrative",
+      "latency_s": 153.5,
+      "attempts": 1,
+      "error": null,
+      "translation": "And on that night the Commander of the Faithful, Ali ibn Abi Talib, peace be upon him, passed the night in the bed of the Messenger of God, may God bless him and his family, sacrificing himself for him, until he, peace be upon him, escaped from his enemy. Thereby the Commander of the Faithful, peace be upon him, won the glory of this world and of religion, and God Most High sent down praise of him on that account in the Clear Qur’an (1). It is a night of mighty glory for the Master (2) of the believers, in what entails (3) the delight of his sincere friends.\n\nAnd on the morning after that night the polytheists went to the mouth of the cave when the day had risen, seeking the Prophet, may God bless him and his family. God Most High concealed him from them, and Abu Bakr ibn Abi Quhafa—who was with him in the cave—grew anxious at their coming to its mouth, thinking they would overtake him; he grieved at that and was seized with alarm. The Prophet, may God bless him and his family, calmed him, was gentle with him, and strengthened his soul with what he promised him of deliverance from them and the completion of the Hijra for him.",
+      "output_words": 216
+    },
+    {
+      "model": "opencode-go/beam-contributor",
+      "sample": "sample-1-literary",
+      "latency_s": 19.0,
+      "attempts": 1,
+      "error": null,
+      "translation": "Rajab is the last of the sacred months of the year in the order that we have set forth, and we have shown that the first of them is the month of Ramadan. It is a month of great blessing, noble; the Jahiliyyah never ceased to venerate it before the coming of Islam, then its honor and greatness were confirmed in the law of the Prophet, may God bless him and his family. It is the deaf month, and it was named thus because the Arabs did not raid (1) in it, nor did they see war and the shedding of blood, and in it the movement of weapons was not heard, nor the neighing of horses, nor the voices of men in meeting and assembly.\n\nIt is recommended to fast it, for it has been narrated from the Commander of the Faithful, peace be upon him, that he used to fast it and say: “Rajab is my month, Sha'ban is the month of the Messenger of God, may God bless him and his family, and the month of Ramadan is the month of God, Mighty and Majestic.” (2).",
+      "output_words": 189
+    },
+    {
+      "model": "opencode-go/beam-contributor",
+      "sample": "sample-2-complex",
+      "latency_s": 13.0,
+      "attempts": 1,
+      "error": null,
+      "translation": "This chapter (1) is among the adornment of the people of faith, and among that whose neglect is unseemly for people of merit and faith.\n\nThe righteous of this band—may God protect them—have continually, with the passage of time, observed these dates: to perform acts of worship in them, to draw near through acts of obedience, to apply what must be practiced in the days (2) mentioned, and to uphold the bounds of religion in distinguishing between times of joy and times of sorrow.\n\nSome of our shaykhs from the people of transmission—may God grant them success—(3) sketched in this meaning a small portion; it did not attain what the soul prefers, and it fell short of the majority of what is intended to be practiced from it (4), because of the brevity that characterized it. And I, by the will of God and His help, am setting down in this book chapters that contain what has preceded of that which (5) we mentioned, and that include, among the additions, what greatly increases the benefit for whoever reflects on it, discerns it, and reads it (6). So when (7) I reach, in each chapter of it, the mention of the deeds, I will explain from them what statement is useful to it concisely, and I will clarify about each deed the most eloquent (8) report concerning it.",
+      "output_words": 227
+    },
+    {
+      "model": "opencode-go/beam-contributor",
+      "sample": "sample-3-narrative",
+      "latency_s": 22.1,
+      "attempts": 1,
+      "error": null,
+      "translation": "In it was the overnight stay of the Commander of the Faithful, Ali ibn Abi Talib, peace be upon him, on the bed of the Messenger of God, peace be upon him and his family, and his consoling him with his own self, until he, peace be upon him, was saved from his enemy; thereby the Commander of the Faithful, peace be upon him, attained the honor of this world and religion, and God Most High revealed praise of him for that in the clear Quran (1). And it is a night of great glory for the Master (2) of the Believers, with what obligates (3) the joy of his sincere friends.\n\nAnd in the morning of this night the polytheists went to the mouth of the cave as the day rose, seeking the Prophet, peace be upon him and his family; so God Most High concealed him from them. And Abu Bakr ibn Abi Quhafa—who was with him in the cave—was alarmed by their coming to its entrance, and thought they would reach him; so he grieved at that and was distressed. Then the Prophet, peace be upon him and his family, calmed him, was gentle with him, and strengthened his spirit with what he promised him of deliverance from them and the completion of the Hijra for him.",
+      "output_words": 220
+    },
+    {
+      "model": "opencode-go/iceman-contributor-free",
+      "sample": "sample-1-literary",
+      "latency_s": 68.8,
+      "attempts": 1,
+      "error": null,
+      "translation": "The month of Rajab is the last of the Sacred Months in the year according to the order we have long followed, and we have already made clear that the first of them is the month of Ramadan. It is a month of immense blessing and nobility; the Age of Ignorance never ceased to hold it in veneration before the coming of Islam, and thereafter its nobility and greatness were confirmed in the sacred law of the Prophet, may God bless him and his Household. It is the Deaf Month, and it was so named because the Arabs would not launch raids (1) in it, nor countenance war and the shedding of blood, and no clatter of arms, no neighing of horses, and no voices of men in encounter and assembly were to be heard within it.\n\nIt is recommended to fast during it, for it has been narrated from the Commander of the Faithful, peace be upon him, that he used to fast it and would say: “Rajab is my month, Sha‘ban is the month of the Messenger of God, may God bless him and his Household, and the month of Ramadan is the month of God, the Exalted and Majestic (2).”",
+      "output_words": 203
+    },
+    {
+      "model": "opencode-go/iceman-contributor-free",
+      "sample": "sample-2-complex",
+      "latency_s": 94.1,
+      "attempts": 1,
+      "error": null,
+      "translation": "This chapter (1) is one of the adornments of the people of faith, and among those matters whose neglect is unbecoming in people of virtue and faith.\n\nThe righteous among this community—may God guard it—have never ceased, throughout the passage of time, to observe these dates, so as to establish acts of worship therein, to draw near through acts of obedience, to perform what must be carried out on the days, (2) aforementioned, and to uphold the ordinances of the religion by distinguishing between times of joy and times of sorrow.\n\nSome of our masters among the people of transmission—may God grant them success— (3) sketched on this subject a brief outline, yet did not present it in the manner one would have preferred, and omitted the greater part of what was meant to be practiced from it (4) on account of the brevity to which it was confined. I, by the will and help of God, shall set down in this book chapters containing what has gone before of what (5) we have mentioned, and comprising such additions as will yield great benefit to whoever contemplates it, examines it, and reads it, (6) so that (7) when I come, in each of its sections, to the mention of the acts, I shall explain from among them, concisely, that for which explanation is beneficial, and I shall make clear every act of which (8) the report has spoken",
+      "output_words": 238
+    },
+    {
+      "model": "opencode-go/iceman-contributor-free",
+      "sample": "sample-3-narrative",
+      "latency_s": 69.9,
+      "attempts": 1,
+      "error": null,
+      "translation": "On that night, the Commander of the Faithful, Ali ibn Abi Talib, peace be upon him, spent the night upon the bed of the Messenger of God, may God bless him and his progeny, sacrificing his own life for his sake, until he, peace be upon him, escaped from his enemy. Thereby the Commander of the Faithful, peace be upon him, attained the honor of this world and of religion, and God Almighty sent down His praise of him for that in the Manifest Qur’an (1). It is a night of immense pride for the Master (2) of the Faithful, such as brings (3) joy to his sincere devotees.\n\nOn the morning of that night, the polytheists made their way to the entrance of the cave when the day had risen high, seeking the Prophet, may God bless him and his progeny; but God Almighty concealed him from them. Abu Bakr ibn Abi Quhafah—who was with him in the cave—grew anxious at their coming to its entrance, thinking they would overtake him, and he grieved at that and fell into distress. But the Prophet, may God bless him and his progeny, calmed him, treated him gently, and strengthened his spirit with what he had promised him of deliverance from them and of the complete fulfillment of his migration.",
+      "output_words": 218
+    }
+  ]
+}
