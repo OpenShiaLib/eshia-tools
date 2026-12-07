@@ -146,12 +146,9 @@ function renderChapter(ch, index) {
 
 function renderIndex(lang, book, title) {
   const chapters = book.chapters || [];
-  const hasDownloads =
-    existsSync(join(PUBLIC_DL, `${book.slug}-${lang}.epub`)) ||
-    existsSync(join(PUBLIC_DL, `${book.slug}-${lang}.pdf`));
+  const slugOf = (i) => `/${lang}/${String(i + 1).padStart(3, '0')}-${chapters[i].id}/`;
 
-  // hero.actions must sit under `hero:` as its own key — YAML treats a
-  // block sequence as a map key otherwise.
+  // hero actions: Starlight renders these natively from frontmatter
   const actions = [];
   if (existsSync(join(PUBLIC_DL, `${book.slug}-${lang}.epub`))) {
     actions.push(`    - text: دانلود EPUB
@@ -165,9 +162,28 @@ function renderIndex(lang, book, title) {
   }
   const actionsBlock = actions.length ? `  actions:\n${actions.join('\n')}` : '';
 
-  const list = chapters
-    .map((c, i) => `  - link: /${lang}/${String(i + 1).padStart(3, '0')}-${c.id}/\n    label: ${mdInline(c.title || c.id)}`)
+  // Plain Markdown only. This file is `.md`, not `.mdx`: ESM imports are not
+  // executed, JSX children are not parsed as Markdown, and a Markdown list
+  // written as YAML (`link:` / `label:`) shows up as literal text.
+  const INLINE = 8;
+  const head = chapters.slice(0, INLINE)
+    .map((c, i) => `- [${mdInline(c.title || c.id)}](${slugOf(i)})`)
     .join('\n');
+  const rest = chapters.slice(INLINE);
+  const restHtml = rest
+    .map((c, i) => `      <li><a href="${slugOf(i + INLINE)}">${esc(c.title || c.id)}</a></li>`)
+    .join('\n');
+
+  const details = rest.length
+    ? `<details>
+<summary>فهرست کامل (${chapters.length} فصل)</summary>
+
+<ul>
+${restHtml}
+</ul>
+
+</details>`
+    : '';
 
   return `---
 title: "${mdInline(title)}"
@@ -179,20 +195,21 @@ hero:
 ${actionsBlock}
 ---
 
-import { Card, CardGrid } from '@astrojs/starlight/components';
-
 **این متن صرفاً به‌عنوان مرجعِ پژوهشی منتشر شده است؛ انتشار آن به معنای تأیید یا توصیه نیست.**
 
-<CardGrid stagger>
-${chapters.slice(0, 12).map((c) => `  <Card title="${mdInline(c.title || c.id)}" icon="open-book">
-    [متن فصل](/${lang}/${String(chapters.indexOf(c) + 1).padStart(3, '0')}-${c.id}/)
-  </Card>`).join('\n')}
-</CardGrid>
-
-${list ? `<details>\n<summary>فهرست کامل (${chapters.length} فصل)</summary>\n\n${list}\n\n</details>` : ''}
+${head}
+${details}
 `;
 }
 
+/** HTML-escape for the raw-HTML <details> block. */
+function esc(s) {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
 // The standing notice page. Publication is not endorsement — required on
 // every published site (PURPOSE.md rule 3).
