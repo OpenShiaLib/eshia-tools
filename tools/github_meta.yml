@@ -1,0 +1,111 @@
+# Curated display metadata for GitHub About sections.
+#
+# Descriptive only — this file never touches a book's text or book.yml.
+# `author_en` is the conventional Latin scholarly name for the figure whose
+# name book.yml records in Arabic/Persian script; the original stays in
+# book.yml untouched. `subjects` is a factual classification of what the work
+# is (hadith collection, tafsir, du'a…), used only as repository topics.
+#
+# Add a key here rather than hard-coding anything in tools/github_meta.py.
+
+version: 1
+
+# ---------------------------------------------------------------- authors
+# keyed by the exact `author:` string in book.yml
+authors:
+  "محمدباقر بن محمدتقی علامه مجلسی": "Allamah Majlisi"
+  "محمدباقربن محمدتقي مجلسي": "Allamah Majlisi"
+  "محمد بن حسن شیخ طوسی ( شیخ الطائفه )": "al-Shaykh al-Tusi"
+  "محمد بن  محمد بن نعمان شیخ مفید": "al-Shaykh al-Mufid"
+  "محمد بن علی بن بابویه شیخ صدوق": "al-Shaykh al-Saduq"
+  "محمد بن یعقوب شیخ كلینی": "al-Shaykh al-Kulayni"
+  "جمعی از راویان": "various narrators"
+  "جمعی از نویسندگان": "various authors"
+  "میرزا حسین محدث نوری": "Mirza Husayn al-Muhaddith al-Nuri"
+  "شمس الدین محمد بن مكی شهید اول": "al-Shahid al-Awwal"
+  "عبدالحسین امینی ( علامه امینی )": "Allamah Amini"
+  "ابوالقاسم جعفربن محمد بن قولویه": "Ibn Qulawayh"
+  "سید رضی الدین علی بن موسی بن طاووس ابن طاووس": "Ibn Tawus"
+  "هاشم بن سلیمان بحرانی": "Hashim al-Bahrani"
+  "حامدحسین موسوی نیشابوری هندی لكهنوی": "Hamid Husayn al-Musawi al-Nishapuri"
+  "ملا محمد مهدی نراقی": "Mulla Muhammad Mahdi al-Naraqi"
+  "محمد بن حسن حر عاملی": "al-Shaykh al-Hurr al-Amili"
+  "الحسن بن علي ابن شعبة الحراني": "Ibn Shu'ba al-Harrani"
+  "عباس قمی": "al-Shaykh al-Qummi"
+  "سلطان الواعظین شیرازی": "Sultan al-Wa'izin al-Shirazi"
+  "محمد بن محمد بن حسن خواجه نصیرالدین طوسی": "Nasir al-Din al-Tusi"
+  "نجاح الطائی": "Najah al-Ta'i"
+  "علی بن عیسی اربلی": "Ibn Isa al-Arbili"
+  "محمد تقی موسوی اصفهانی (فقیه احمد آبادی)": "al-Faqih al-Ahmadabadi"
+  "ابومنصور احمد بن علی طبرسی ( صاحب احتجاج )": "al-Tabrisi"
+
+# ---------------------------------------------------------------- subjects
+# repository topics, one list per slug. Keep them factual and broad; the
+# original title and author are already in the About text.
+subjects:
+  abaqat-al-anvar: [shia-theology, isna-ashari]
+  al-burhan-fi-tafsir-al-quran: [tafsir, quranic-exegesis, shia-scholarship]
+  al-ghadir: [hadith, ghadir-khum, shia-history]
+  al-ihtijaj: [hadith, debates, shia-history]
+  al-irshad: [hadith, imam-biography]
+  al-istibsar: [hadith, fiqh]
+  al-kafi: [hadith, fiqh, usul-al-fiqh]
+  al-luhuf: [karbala, tragedies, shia-history]
+  al-lumaa-al-dimashqiya: [fiqh, usul-al-fiqh]
+  al-mazar: [ziyarat, imam-biography]
+  al-muqni: [fiqh]
+  al-sahifa-al-sajjadiya: [dua, supplication, ethics]
+  al-tawhid: [shia-theology, kalam]
+  al-udda-fi-usul-al-fiqh: [usul-al-fiqh, fiqh]
+  amali-al-mufid: [hadith, discourses]
+  amali-al-tusi: [hadith, discourses]
+  aqaid-al-majlisi: [shia-theology, kalam]
+  ayn-al-hayat: [hadith, ethics]
+  bahar-al-anvar: [hadith, encyclopedic, shia-history]
+  haqq-al-yaqin: [shia-theology, kalam]
+  hayat-al-qulub: [prophetic-history, biography, quranic-stories]
+  hikmat-shahadat-sayyid-al-shuhada: [karbala, tragedies]
+  hilyat-al-muttaqin: [ethics, akhlaq]
+  jalal-al-uyun-18747: [shia-history, biography, karbala]
+  jalal-al-uyun-674: [shia-history, biography]
+  jam-al-saadat: [shia-history, biography]
+  kamal-al-din: [hadith, imam-biography, eschatology]
+  kamil-al-ziyarat: [ziyarat, hadith]
+  kashf-al-ghumma: [shia-history, biography]
+  kashf-al-murad: [shia-theology, kalam]
+  khatimat-al-mustadrik: [hadith, fiqh]
+  mafatih-al-jinan: [dua, supplication, ziyarat]
+  man-la-yahduruh-al-faqih: [hadith, fiqh]
+  maqasid-ali: [shia-theology, ali-ibn-abi-talib]
+  masar-al-shia: [shia-history, islamic-calendar, historical-calendar]
+  mikyal-al-makarim: [ethics, akhlaq]
+  misbah-al-mutahajjad: [dua, supplication]
+  mishkat-al-anwar: [hadith, hadith-qudsi, light]
+  mustadrik-al-wasail: [hadith, fiqh]
+  nahj-al-balagha: [sermons, letters, ali-ibn-abi-talib]
+  quran-karim: [quran, scripture]
+  shabhaye-pishavar: [shia-history, polemics]
+  sharh-khutbat-al-tawhid: [shia-theology, kalam, sermons]
+  tafsir-ahl-al-bayt: [tafsir, quranic-exegesis, shia-scholarship]
+  tahdhib-al-ahkam: [hadith, fiqh]
+  tawhid-mufazzal: [shia-theology, kalam]
+  tazkirat-al-aaimma: [imam-biography, biography]
+  tohf-al-aqul: [ethics, akhlaq]
+  tohfat-al-zair: [ziyarat, guide]
+  wasail-al-shia: [hadith, fiqh]
+
+# --------------------------------------------------------- generic topics
+# added to every repository, in this order
+common:
+  - islamic-texts
+  - shia-books
+  - open-source-books
+  - astro-starlight
+  - digital-humanities
+
+# source language -> topic
+language_topic:
+  ar: arabic
+  fa: persian
+  ur: urdu
+  en: english

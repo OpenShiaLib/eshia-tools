@@ -219,7 +219,10 @@ def cmd_create(repo: Path, lang: str, push: bool, keep: bool) -> int:
 
     # 4. only now take it out of main
     if not keep:
-        _git(repo, "rm", "-r", "-q", "--cached", "--", rel[0])
+        # --ignore-unmatch: content that was never committed (a fresh
+        # repository, or a first run) must not abort the branch creation
+        _git(repo, "rm", "-r", "-q", "--cached", "--ignore-unmatch",
+             "--", rel[0])
         import shutil
         shutil.rmtree(repo / rel[0], ignore_errors=True)
         mpath.unlink(missing_ok=True)
@@ -371,6 +374,150 @@ def cmd_status() -> int:
     return 0
 
 
+
+# --------------------------------------------------------------- self-test
+
+def _mkrepo(td: Path) -> Path:
+    """A throwaway git repository with an empty initial commit."""
+    repo = td / "book"
+    repo.mkdir(parents=True, exist_ok=True)
+    _git(repo, "init", "-q", "-b", MAIN)
+    _git(repo, "-c", "user.name=test", "-c", "user.email=test@test",
+         "commit", "--allow-empty", "-q", "-m", "init")
+    return repo
+
+
+def _write_book(repo: Path, lang: str, chapters: int, words: int) -> dict:
+    d = repo / "content" / lang
+    d.mkdir(parents=True, exist_ok=True)
+    book = {
+        "schema": "eshia.content/v1", "slug": "test-book", "language": lang,
+        "direction": "rtl" if lang in ("ar", "fa", "ur") else "ltr",
+        "source_language": "ar", "source_files": ["x.epub"],
+        "stats": {}, "chapters": [
+            {"id": f"ch-{i+1:03d}", "title": f"chapter {i+1}", "depth": 1,
+             "volume": i + 1, "source_ref": "x",
+             "blocks": [{"type": "p", "text": "ف" * words}]}
+            for i in range(chapters)],
+    }
+    bookio.save_book(repo, lang, book)
+    return book
+
+
+def cmd_test() -> int:
+    """Self-test: run `python3 tools/lang_branch.py test`.
+
+    Covers the three rules that were got wrong at least once during
+    development, so they cannot regress silently:
+      1. a SOURCE language can never be moved to a lang/* branch
+      2. no shard exceeds the 5 MB cap — measured in UTF-8 BYTES, where
+         Arabic/Persian is ~2 bytes per character
+      3. a branch language reads back through .langcache/ identically
+    """
+    import shutil
+    import tempfile
+
+    passed = failed = 0
+
+    def check(name: str, cond: bool, detail: str = "") -> None:
+        nonlocal passed, failed
+        if cond:
+            passed += 1
+            print(f"  PASS  {name}")
+        else:
+            failed += 1
+            print(f"  FAIL  {name}" + (f"  {detail}" if detail else ""))
+
+    print("[test] 1. source language can never be moved to lang/*")
+    with tempfile.TemporaryDirectory() as td:
+        repo = _mkrepo(Path(td))
+        (repo / "book.yml").write_text(
+            'slug: test-book\nlanguage: "fa"\nstatus: published\n',
+            encoding="utf-8")
+        _write_book(repo, "fa", 3, 500)
+        moved = []
+        for lang in ("fa", "ar", "en"):     # fa = source, ar = foreign, en = reference
+            try:
+                cmd_create(repo, lang, push=False, keep=False)
+                moved.append(lang)
+            except LangBranchError as exc:
+                print(f"        {lang}: refused -> {exc}")
+        check("no source/reference language moved", not moved,
+              f"moved {moved}")
+        check("content/fa still in main", bookio.has_book(repo, "fa"))
+        check("no lang/* branch created", not lang_branches(repo))
+
+    print("[test] 2. sharding cap is 5 MB of UTF-8 bytes")
+    with tempfile.TemporaryDirectory() as td:
+        repo = _mkrepo(Path(td))
+        (repo / "book.yml").write_text(
+            "slug: test-book\nlanguage: ar\nstatus: published\n",
+            encoding="utf-8")
+        check("sharding threshold is 35 MB",
+              bookio.SHARD_THRESHOLD == 35 * 1024 * 1024,
+              str(bookio.SHARD_THRESHOLD))
+        # 1.2M Persian characters = ~2.4 MB of bytes but only 1.2M chars:
+        # a character-counting planner would pack three per part and land
+        # near 7 MB, straight over the cap. Lower the threshold so a small
+        # fixture still reaches the planner; the CAP under test is unchanged.
+        saved = bookio.SHARD_THRESHOLD
+        bookio.SHARD_THRESHOLD = 6 * 1024 * 1024
+        try:
+            src = _write_book(repo, "ar", 6, 1_200_000)
+        finally:
+            bookio.SHARD_THRESHOLD = saved
+        parts = sorted((repo / "content/ar/parts").glob("*.json"))
+        check("book was sharded", len(parts) > 1, f"{len(parts)} parts")
+        if parts:
+            sizes = [f.stat().st_size for f in parts]
+            check(f"every part <= {bookio.HARD_CAP//1048576} MB "
+                  f"(largest {max(sizes)/1048576:.2f} MB)",
+                  all(n <= bookio.HARD_CAP for n in sizes),
+                  f"max={max(sizes)}")
+            raw = parts[0].read_bytes()
+            check("parts really are multibyte (bytes > chars)",
+                  len(raw) > len(raw.decode("utf-8")))
+            check("round-trip after sharding",
+                  bookio.load_book(repo, "ar") == src)
+            check("single book.json absent",
+                  not (repo / "content/ar/book.json").exists())
+
+    print("[test] 3. a branch language reads back through .langcache/")
+    with tempfile.TemporaryDirectory() as td:
+        repo = _mkrepo(Path(td))
+        (repo / "book.yml").write_text(
+            "slug: test-book\nlanguage: ar\nstatus: published\n",
+            encoding="utf-8")
+        _write_book(repo, "ar", 2, 400)
+        fr = _write_book(repo, "fr", 5, 400)
+        cmd_create(repo, "fr", push=False, keep=False)
+
+        check("lang/fr branch exists", "fr" in lang_branches(repo))
+        files = branch_files(repo, "lang/fr")
+        check("branch holds only content/fr/ + lang-manifest.json",
+              all(f.startswith("content/fr/") or f == "lang-manifest.json"
+                  for f in files), str(files[:4]))
+        check("no derived book.md in the branch",
+              not any(f.endswith("book.md") for f in files))
+        check("fr gone from main's working tree",
+              not (repo / "content/fr").exists())
+        check("ar untouched in main", bookio.has_book(repo, "ar"))
+
+        shutil.rmtree(repo / ".langcache", ignore_errors=True)
+        check("cache not present yet", not (repo / ".langcache").exists())
+        got = bookio.load_book(repo, "fr")          # materialises on demand
+        check("load_book materialised it", (repo / ".langcache/fr").exists())
+        check("chapter count matches", len(got["chapters"]) == 5,
+              str(len(got["chapters"])))
+        check("text identical to the branch", got == fr)
+        check("available_langs sees both",
+              bookio.available_langs(repo) == ["ar", "fr"],
+              str(bookio.available_langs(repo)))
+
+    print(f"\n[test] {passed} passed, {failed} failed")
+    return 1 if failed else 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -396,6 +543,8 @@ def main() -> int:
     v.add_argument("--repo", required=True)
 
     sub.add_parser("status", help="summary across every repository")
+    sub.add_parser("test", help="self-test: source protection, 5 MB cap, "
+                                "branch read-back")
 
     a = ap.parse_args()
     try:
@@ -407,6 +556,8 @@ def main() -> int:
             return cmd_list(Path(a.repo) if a.repo else None, a.all)
         if a.cmd == "verify":
             return cmd_verify(Path(a.repo))
+        if a.cmd == "test":
+            return cmd_test()
         return cmd_status()
     except LangBranchError as exc:
         print(f"[lang] ERROR: {exc}", file=sys.stderr)

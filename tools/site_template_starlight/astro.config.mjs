@@ -1,6 +1,17 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import { readFileSync } from 'node:fs';
+
+// Per-book SEO, written by tools/build_site.py from book.yml. Missing file
+// (a template used on its own) falls back to the collection brand.
+let meta = { title: 'Eshia',
+  description: 'Reference archive of works with a free publication licence. '
+    + 'Publication is not endorsement.' };
+try {
+  meta = { ...meta, ...JSON.parse(readFileSync(
+    new URL('./src/data/_meta.json', import.meta.url), 'utf8')) };
+} catch { /* first run, no meta yet */ }
 
 // One site per book, holding EVERY language of the collection — the reader
 // switches language on any page, the way Wikipedia does.
@@ -20,9 +31,8 @@ export default defineConfig({
       // Brand only: it is appended to every <title>. A full English sentence
       // here would show on Arabic/Persian pages, where reader-facing text must
       // be in the language being viewed (AGENTS.md).
-      title: 'Eshia',
-      description:
-        'Reference archive of works with a free publication licence. Publication is not endorsement.',
+      title: meta.title,
+      description: meta.description,
       defaultLocale: 'ar',
       locales: {
         ar: { label: 'العربية', lang: 'ar', dir: 'rtl' },

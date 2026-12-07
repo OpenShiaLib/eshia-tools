@@ -11,10 +11,17 @@
 # transparently by tools/bookio.py.
 
 # ---- generated build outputs -------------------------------------------
-site/
 pdf/
 epub/
 release/
+
+# ---- webbook: the Astro project IS tracked, only its build output is not
+# GitHub Actions needs site/ in the repository to build the webbook
+# (.github/workflows/deploy-pages.yml). node_modules and dist stay out.
+site/node_modules/
+site/dist/
+site/.astro/
+site/.cache/
 
 # ---- languages that live in their own lang/<code> branch ----------------
 # materialised on demand by tools/lang_branch.py, disposable at any time

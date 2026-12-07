@@ -1,0 +1,71 @@
+# Build the Astro Starlight webbook and publish it to GitHub Pages.
+#
+# The whole build runs in CI: npm install -> generate-docs.mjs (which reads
+# content/<lang>/ out of the working tree, or .langcache/<lang>/ materialised
+# from a lang/<code> branch) -> astro build -> deploy.
+#
+# Installed by tools/build_site.py for repositories that opt in (the pilot
+# set). Nothing here derives one output from another: the site reads
+# content/<lang>/book.json directly, the same single source as EPUB and PDF.
+name: Build and deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# one deployment at a time; a newer push cancels an in-flight one
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        working-directory: site
+        run: npm install --no-audit --no-fund --ignore-scripts
+
+      - name: Build the webbook
+        working-directory: site
+        run: npm run build
+        env:
+          ESHIA_REPO: ${{ github.workspace }}
+
+      - name: Verify the build produced something
+        run: |
+          test -f site/dist/index.html || { echo "site/dist/index.html missing"; exit 1; }
+          echo "pages: $(find site/dist -name '*.html' | wc -l)"
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

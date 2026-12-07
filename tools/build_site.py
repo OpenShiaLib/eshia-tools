@@ -123,6 +123,73 @@ def inject(repo: Path, site: Path, langs: list[str]) -> dict:
     return chapters
 
 
+
+
+def write_root_index(site: Path, langs: list[str]) -> Path:
+    """Create site/public/index.html -> the source language's home page."""
+    import json as _json
+    default = "ar"
+    title = "Eshia"
+    try:
+        m = _json.loads((site / "src/data/_meta.json").read_text("utf-8"))
+        default = m.get("source_language") or default
+        title = m.get("title") or title
+    except Exception:                                  # noqa: BLE001
+        pass
+    if default not in langs:
+        default = langs[0] if langs else "ar"
+    pub = site / "public"
+    pub.mkdir(parents=True, exist_ok=True)
+    (pub / "index.html").write_text(
+        f"""<!doctype html>
+<html lang="{default}" dir="{'rtl' if default in ('ar', 'fa', 'ur') else 'ltr'}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<link rel="canonical" href="./{default}/">
+<meta http-equiv="refresh" content="0; url=./{default}/">
+<meta name="description" content="Free-licence reference edition. Publication is not endorsement.">
+</head>
+<body>
+<p><a href="./{default}/">{title}</a></p>
+</body>
+</html>
+""", encoding="utf-8")
+    return pub / "index.html"
+
+
+def write_site_meta(repo: Path, site: Path, langs: list[str]) -> dict:
+    """Write src/data/_meta.json from book.yml for Starlight's SEO."""
+    import re
+    import yaml
+    meta = {"slug": repo.name, "title": "Eshia",
+            "description": "Reference archive of works with a free "
+                           "publication licence. Publication is not "
+                           "endorsement.", "languages": langs}
+    try:
+        y = yaml.safe_load((repo / "book.yml").read_text(encoding="utf-8"))
+    except Exception:                                  # noqa: BLE001
+        y = {}
+    t = y.get("title") or {}
+    if t.get("en"):
+        meta["title"] = t["en"]
+    elif t.get("original"):
+        meta["title"] = t["original"]
+    meta["source_language"] = (y.get("language") or "ar").lower()
+    meta["author"] = (y.get("author") or {}).get("original") or ""
+    meta["volumes"] = y.get("volume_count", 1)
+    if meta["author"]:
+        meta["description"] = (f"{meta['title']} — {meta['author']}. "
+                               "Free-licence reference edition; publication "
+                               "is not endorsement.")
+    out = site / "src" / "data"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "_meta.json").write_text(
+        json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    return meta
+
+
 def _count_chapters(repo: Path, lang: str) -> int:
     return len(bookio.load_book(repo, lang).get("chapters", []))
 
@@ -220,6 +287,17 @@ def build(repo: Path, *, serve: bool = False, skip_install: bool = False,
 
     sync_template(site, template)
     marker.write_text(engine + "\n", encoding="utf-8")
+
+    # Every locale gets its own path segment (defaultLocale != root), so
+    # there is no "/" page. GitHub Pages needs one: a relative redirect to
+    # the source language. Relative on purpose — the site is served under
+    # https://<user>.github.io/<repo>/ as well as from a local server.
+    write_root_index(site, langs)
+
+    # SEO: the site's <title> and meta description come from this book's own
+    # metadata, not from a global brand string. Starlight's astro.config
+    # reads src/data/_meta.json; a missing file falls back to the brand.
+    write_site_meta(repo, site, langs)
 
     if engine == "starlight":
         # generate-docs.mjs reads content/<lang>/book.json straight from the
