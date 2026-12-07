@@ -16,6 +16,10 @@ pdf/
 epub/
 release/
 
+# ---- languages that live in their own lang/<code> branch ----------------
+# materialised on demand by tools/lang_branch.py, disposable at any time
+.langcache/
+
 # ---- derived exports of the canonical text ------------------------------
 # book.json is the single source of truth; book.md is regenerated from it
 # and is far larger (bahar-al-anvar: 193 MB json vs 167 MB md).

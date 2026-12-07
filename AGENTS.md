@@ -50,8 +50,8 @@ Goal: web publication first, then printable PDF, then translations — so resear
      کنارِ هم می‌نشینند.
 10. **بدون Git LFS — با تکه‌تکه‌سازی (sharding).** LFS سهمیهٔ فضای ذخیره‌سازی
     را می‌گیرد و هر clone را سنگین می‌کند؛ پس هرگز. GitHub به فایلِ بیش از
-    **۱۰۰MB** اجازهٔ push نمی‌دهد، پس هر `book.json` بزرگ‌تر از **۴۰MB** به
-    `content/<lang>/parts/` (حدود ۲–۵MB هر بخش، در مرزِ جلد یا فصل) تقسیم
+    **۱۰۰MB** اجازهٔ push نمی‌دهد، پس هر `book.json` بزرگ‌تر از **۳۵MB** به
+    `content/<lang>/parts/` (زیر ۵MB هر بخش، در مرزِ جلد یا فصل) تقسیم
     می‌شود و یک `manifest.json` سبک ترتیب و ارجاعش را نگه می‌دارد.
     - **فایلِ اشتقاقیِ `content/*/book.md` هرگز کامیت نمی‌شود** —
       `book.json` تنبع حقیقت است و آن را بازتولید می‌کند.
@@ -59,6 +59,27 @@ Goal: web publication first, then printable PDF, then translations — so resear
       **`tools/bookio.py`** می‌گذرند (`load_book` / `save_book` /
       `available_langs` / `fingerprint`)، چون شکلِ روی دیسک را فقط آن می‌داند.
     - جزئیات در `SCHEMA.md` بخش ۱٫۱.
+11. **شاخه‌های مستقل زبانی / Orphan language branches.** هیچ ترجمه‌ای جز
+    مرجعِ انگلیسی در `main` ذخیره نمی‌شود؛ هر زبانِ دیگری **شاخهٔ یتیمِ
+    خودش** را دارد:
+    - **`main`** فقط: ابزارها، اسکریپت‌ها، پیکربندی، متنِ مبدأ `content/ar/`
+      و ترجمهٔ مرجع `content/en/`. هیچ `content/<lang>` دیگری.
+    - **`lang/<lang-code>`** با `git checkout --orphan` (تاریخچهٔ صفر، هرگز
+      با `main` ادغام نمی‌شود) و فقط دو چیز داخلش:
+      `content/<lang-code>/` + `lang-manifest.json` (کد زبان، برچسب،
+      مترجم/مدل، فهرستِ فایل‌ها با `sha256`).
+    - در هر شاخه همان قاعدهٔ شاردینگِ بند ۱۰ اجرا می‌شود و
+      `content/*/book.md` در همهٔ شاخه‌ها نادیده گرفته می‌شود.
+    - **ابزار:** `tools/lang_branch.py`
+      (`create` / `materialize` / `list` / `verify` / `status`).
+      ساختِ شاخه با `commit-tree` انجام می‌شود که همان شاخهٔ یتیم را
+      می‌سازد **بی‌آنکه درختِ کاری را به‌هم بزند** (معادلِ امنِ
+      `checkout --orphan`).
+    - **خواندنِ زبان‌ها برای بیلد:** `bookio.load_book()` اول درختِ کاری را
+      می‌بیند، بعد `.langcache/<lang>/` را — که در همان لحظه از
+      **آبجکت‌های گیت** پُر می‌شود (نه `git checkout`، نه cloneٔ دوم، نه
+      فضای دائمی). `available_langs()` هم شاخه‌ها را می‌شمارد، پس سایت،
+      EPUB و PDF همهٔ زبان‌ها را بدون جابه‌جایی دستی می‌بینند.
 
 ## ساختار مخزن / Repo layout
 

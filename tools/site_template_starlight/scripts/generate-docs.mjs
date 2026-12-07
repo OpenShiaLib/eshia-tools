@@ -25,6 +25,10 @@ if (!repo) {
 }
 
 const SRC = join(repo, 'content');
+// Languages that live only in a lang/<code> branch are materialised here by
+// tools/bookio.py — same two-step lookup as Python: working tree first,
+// then the cache. Never a checkout, never a second clone.
+const CACHE = join(repo, '.langcache');
 const OUT = 'src/content/docs';
 const PUBLIC_DL = 'public/downloads';
 
@@ -413,7 +417,15 @@ const SOURCE = 'ar'; // the language the text was extracted in
 // Sharding replaces Git LFS (AGENTS.md). Both shapes load to the same object,
 // so nothing downstream knows which one is on disk.
 function loadBook(lang) {
-  const dir = join(SRC, lang);
+  const dirs = [join(SRC, lang), join(CACHE, lang)];
+  let dir = null;
+  for (const d of dirs) {
+    if (existsSync(join(d, 'manifest.json')) || existsSync(join(d, 'book.json'))) {
+      dir = d;
+      break;
+    }
+  }
+  if (!dir) return null;
   const mp = join(dir, 'manifest.json');
   if (existsSync(mp)) {
     const man = JSON.parse(readFileSync(mp, 'utf8'));
@@ -433,8 +445,7 @@ function loadBook(lang) {
     }
     return book;
   }
-  const p = join(dir, 'book.json');
-  return existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null;
+  return JSON.parse(readFileSync(join(dir, 'book.json'), 'utf8'));
 }
 
 // Languages that actually have translated content…
