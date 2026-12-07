@@ -81,10 +81,19 @@ def _call(prompt: str, provider: str, model: str, timeout: int = 600) -> str:
 def generate(prompt: str,
              model: tuple[str, str] | None = None,
              retries: int = 4,
-             verbose: bool = False) -> AIResult:
-    """Call the model, retrying on transient failures across fallbacks."""
+             verbose: bool = False,
+             strict: bool = False) -> AIResult:
+    """Call the model, retrying on transient failures across fallbacks.
+
+    `strict=True` keeps the run on the requested model only: it still retries
+    transient failures (rate limits, timeouts, blank completions) but never
+    silently substitutes another model. Use it when the model itself was a
+    measured choice — falling back would hand back output from a model that
+    was never evaluated.
+    """
     primary = model or DEFAULT_MODEL
-    chain = [primary] + [m for m in FALLBACK_MODELS if m != primary]
+    chain = [primary] + ([] if strict else
+                         [m for m in FALLBACK_MODELS if m != primary])
     last_err: Exception | None = None
 
     for attempt in range(1, retries + 1):
@@ -108,9 +117,15 @@ def generate(prompt: str,
                     break  # restart chain after backoff
                 if verbose:
                     print(f"  [ai] {mid} failed: {str(exc)[:120]}")
+                if strict:
+                    # stay on this model: wait out the failure and retry it
+                    time.sleep(15 * attempt)
+                    break
                 continue
             except subprocess.TimeoutExpired:
                 last_err = AIError(f"timeout on {provider}/{mid}")
+                if strict:
+                    time.sleep(15 * attempt)
                 continue
 
     raise AIError(f"all models failed after {retries} rounds: {last_err}")

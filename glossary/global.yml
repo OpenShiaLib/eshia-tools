@@ -197,6 +197,7 @@ terms:
   - source: علیه السلام
     kind: formula
     note: "honorific for the Imams; keep as transliteration in Latin-script targets"
+    always: true
     render:
       en: "(peace be upon him)"
       fa: "علیه السلام"
@@ -211,9 +212,11 @@ terms:
 
   - source: صلی الله علیه و آله
     kind: formula
-    note: "honorific for the Prophet"
+    note: "honorific for the Prophet — rendered in parentheses so it stands apart from the sentence"
+    variants: ["صلى الله عليه وآله", "صلى الله عليه و آله", "صلوات الله عليه و آله"]
+    always: true
     render:
-      en: "(peace and blessings be upon him and his family)"
+      en: "(may God bless him and his Household)"
       fa: "صلی الله علیه و آله"
       ar: "صلی الله علیه و آله"
       fr: "(paix et bénédictions sur lui et les siens)"
@@ -237,6 +240,73 @@ terms:
       zh: "(愿主喜悦他)"
       hi: "(अल्लाह उनसे प्रसन्न हों)"
       ur: "(رضی اللہ عنہ)"
+
+  # -- honorifics that must be set apart from the sentence -----------------
+  # The parenthesised form is deliberate: it keeps the blessing from being
+  # read as part of the clause it interrupts (AGENTS.md / the ar-to-en skill).
+  - source: عليها السلام
+    kind: formula
+    note: "honorific for a female figure; parentheses in every target"
+    always: true
+    render:
+      en: "(peace be upon her)"
+      fa: "علیها السلام"
+      ar: "علیها السلام"
+      fr: "(paix sur elle)"
+      es: "(paz sea sobre ella)"
+      pt: "(que a paz esteja sobre ela)"
+      ru: "(мир ей)"
+      zh: "(愿主赐她平安)"
+      hi: "(उन पर शांति हो)"
+      ur: "(علیہا السلام)"
+
+  - source: عليهم السلام
+    kind: formula
+    note: "honorific for a group; parentheses in every target"
+    always: true
+    render:
+      en: "(peace be upon them)"
+      fa: "علیهم السلام"
+      ar: "علیهم السلام"
+      fr: "(paix sur eux)"
+      es: "(paz sea sobre ellos)"
+      pt: "(que a paz esteja sobre eles)"
+      ru: "(мир им)"
+      zh: "(愿主赐他们平安)"
+      hi: "(उन पर शांति हो)"
+      ur: "(علیہم السلام)"
+
+  - source: عز وجل
+    kind: formula
+    note: "epithet of God; parentheses, never merged into the sentence"
+    always: true
+    render:
+      en: "(Mighty and Majestic)"
+      fa: "عز وجل"
+      ar: "عز وجل"
+      fr: "(Tout-Puissant et Majestueux)"
+      es: "(Poderoso y Majestuoso)"
+      pt: "(Poderoso e Majestoso)"
+      ru: "(Великий и Славный)"
+      zh: "(尊大的，威严的)"
+      hi: "(पराक्रमी और महान)"
+      ur: "(عزوجل)"
+
+  - source: تعالى
+    kind: formula
+    note: "epithet of God; parentheses, never merged into the sentence"
+    always: true
+    render:
+      en: "(Most High)"
+      fa: "تعالى"
+      ar: "تعالى"
+      fr: "(le Très-Haut)"
+      es: "(el Altísimo)"
+      pt: "(o Altíssimo)"
+      ru: "(Всевышний)"
+      zh: "(至高无上的)"
+      hi: "(सर्वोच्च)"
+      ur: "( تعالیٰ)"
 
   - source: بسم الله الرحمن الرحیم
     kind: refrain
@@ -345,6 +415,146 @@ terms:
       zh: "圣裔 (Ahl al-Bayt，先知之家)"
       hi: "अहल-ए-बैत (पैगंबर का परिवार)"
       ur: "اہلِ بیت"
+
+# ---------------------------------------------------------------------------
+# Fixed titles and terms for classical hadith / fiqh prose (ar -> en)
+# These are NOUNS in the sentence, so they take no parentheses — unlike the
+# honorifics above, which are inserted asides. Enforced by qa_segment and
+# shown as a fixed block in the translation prompt.
+# ---------------------------------------------------------------------------
+  - source: أمير المؤمنين
+    kind: title
+    note: "Ali ibn Abi Talib; a title, not an aside — no parentheses"
+    always: true
+    render:
+      en: "the Commander of the Faithful"
+      fa: "امیرالمؤمنین"
+      ar: "امیرالمؤمنین"
+      fr: "le Commandeur des Croyants"
+      es: "el Comandante de los Creyentes"
+      pt: "o Comandante dos Crentes"
+      ru: "повелитель верующих"
+      zh: "信士的长官"
+      hi: "मोमिनों का अमीर"
+      ur: "امیرالمؤمنین"
+
+  - source: رسول الله
+    kind: title
+    note: "the Prophet as a title; no parentheses"
+    always: true
+    render:
+      en: "the Messenger of God"
+      fa: "پیامبر خدا"
+      ar: "رسول الله"
+      fr: "le Messager de Dieu"
+      es: "el Mensajero de Dios"
+      pt: "o Mensageiro de Deus"
+      ru: "Посланник Бога"
+      zh: "真主的使者"
+      hi: "अल्लाह के रसूल"
+      ur: "اللہ کا رسول"
+
+  - source: الهجرة
+    kind: concept
+    note: "the Prophet's migration to Medina; never 'migration'"
+    variants: ["الهجره"]
+    always: true
+    render:
+      en: "Hijra"
+      fa: "هجرت"
+      ar: "الهجرة"
+      fr: "Hégire"
+      es: "Hégira"
+      pt: "Hégira"
+      ru: "хиджра"
+      zh: "希吉拉 (Hijra)"
+      hi: "हिजरत (Hijra)"
+      ur: "ہجرت"
+
+  - source: الجاهلية
+    kind: concept
+    note: "pre-Islamic Arabia; fixed rendering, not 'ignorance'"
+    variants: ["الجاهليه"]
+    always: true
+    render:
+      en: "Age of Ignorance"
+      fa: "دوران جاهلیت"
+      ar: "الجاهلية"
+      fr: "l'Âge d'Ignorance"
+      es: "la Era de la Ignorancia"
+      pt: "a Era da Ignorância"
+      ru: "Эпоха невежества"
+      zh: "蒙昧时代 (Jahiliyya)"
+      hi: "अज्ञान काल (Jahiliyya)"
+      ur: "دورِ جہالت"
+
+  - source: القرآن المبين
+    kind: name
+    note: "the Clear/Manifest Qur'an; fixed rendering"
+    variants: ["القرآن البین", "القرآن الکریم"]
+    always: true
+    render:
+      en: "Manifest Qur'an"
+      fa: "قرآن مجید"
+      ar: "القرآن المبين"
+      fr: "le Coran Manifeste"
+      es: "el Corán Manifiesto"
+      pt: "o Alcorão Manifesto"
+      ru: "явный Коран"
+      zh: "分明的《古兰经》"
+      hi: "प्रकट कुरआन"
+      ur: "قرآنِ مبین"
+
+  - source: الشهر الأصم
+    kind: concept
+    note: "epithet of Rajab — 'the deaf month', because no raiding was heard in it"
+    variants: ["الشهر الاصم"]
+    always: true
+    render:
+      en: "Deaf Month (al-Shahr al-Asamm)"
+      fa: "ماهِ کر"
+      ar: "الشهر الأصم"
+      fr: "le Mois Sourd (al-Shahr al-Asamm)"
+      es: "el Mes Sordo (al-Shahr al-Asamm)"
+      pt: "o Mês Surdo (al-Shahr al-Asamm)"
+      ru: "Глухой месяц (al-Shahr al-Asamm)"
+      zh: "聋月 (al-Shahr al-Asamm)"
+      hi: "बहरा महीना (al-Shahr al-Asamm)"
+      ur: "کر مہینہ (al-Shahr al-Asamm)"
+
+  - source: أهل النقل
+    kind: concept
+    note: "scholars of transmitted reports; a school name, not a description"
+    variants: ["اهل النقل"]
+    always: true
+    render:
+      en: "people of transmission"
+      fa: "اهل نقل"
+      ar: "أهل النقل"
+      fr: "les gens de la transmission"
+      es: "la gente de la transmisión"
+      pt: "as pessoas da transmissão"
+      ru: "люди передачи (ахль ан-наql)"
+      zh: "传述之人"
+      hi: "प्रसारण के लोग"
+      ur: "اهلِ نقل"
+
+  - source: روي عن
+    kind: formula
+    note: "narration opener; fixed phrasing"
+    variants: ["روى عن", "رُوي عنه", "عنه روي"]
+    always: true
+    render:
+      en: "it has been narrated from"
+      fa: "نقل شده است از"
+      ar: "روي عن"
+      fr: "on a rapporté de"
+      es: "se ha narrado de"
+      pt: "foi narrado de"
+      ru: "передаётся от"
+      zh: "据传自"
+      hi: "से वर्णित है"
+      ur: "روایت ہے از"
 
 # ---------------------------------------------------------------------------
 # Cross-cutting translation policy (read by the translation prompt builder)

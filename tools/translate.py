@@ -62,6 +62,15 @@ fence.
 GLOSSARY (authoritative)
 {glossary}
 
+FIXED HONORIFICS AND TITLES — apply in EVERY paragraph, even when the
+GLOSSARY above does not list them for this batch.
+  * Honorifics are given in parentheses: KEEP the parentheses. They are
+    insertions standing apart from the clause they interrupt, not members
+    of it, and the parentheses are what tells the reader so.
+  * Titles and fixed terms are nouns in the sentence: add no parentheses
+    of your own.
+{fixed}
+
 STYLE
 {style}
 """
@@ -126,6 +135,28 @@ def style_block(policy: dict) -> str:
     if forbid:
         bits.append("Forbidden: " + "; ".join(forbid))
     return "\n".join(bits) or "Formal scholastic register."
+
+
+# Entries marked `always: true` in glossary/global.yml must appear in EVERY
+# paragraph, not only in batches where glossary matching happened to find
+# them: honorific insertions and fixed titles are that frequent. One source
+# of truth, so the prompt and qa_segment can never drift apart.
+def fixed_block(terms: list[dict], lang: str) -> str:
+    """The honorific / title table, always injected into the prompt.
+
+    Honorifics are rendered inside parentheses — they are insertions, not
+    members of the clause they interrupt. Titles are nouns and carry no
+    parentheses. Both come straight from the glossary's `render` map.
+    """
+    lines = []
+    for t in terms:
+        if not t.get("always"):
+            continue
+        rendering = (t.get("render") or {}).get(lang)
+        if not rendering:
+            continue
+        lines.append(f"  {t['source']}  ->  {rendering}")
+    return "\n".join(lines) if lines else "  (no fixed terms for this target)"
 
 
 def payload_for(batch: list[tuple[int, dict]]) -> str:
@@ -193,6 +224,9 @@ def expected_list(expected: set[int]) -> list[int]:
 
 ARABIC_RE = re.compile("[\u0600-\u06FF]")
 DIGIT_RE = re.compile(r"\d+")
+# Footnote reference markers only: (1), (2) … Honorifics are parenthesised
+# too but never numeric, so this pattern cannot be confused with them.
+MARKER_RE = re.compile(r"\((\d{1,3})\)")
 
 
 def qa_segment(src_blk: dict, tgt: dict, lang: str,
@@ -217,6 +251,14 @@ def qa_segment(src_blk: dict, tgt: dict, lang: str,
         problems.append(
             f"numbers {DIGIT_RE.findall(src_text)} -> "
             f"{DIGIT_RE.findall(tgt_text)}")
+
+    # 2b. every parenthesised footnote marker must still be there, in order.
+    #     Strictly numeric, so an honorific set in parentheses
+    #     "(peace be upon him)" can never satisfy or break this check.
+    src_marks = MARKER_RE.findall(src_text)
+    tgt_marks = MARKER_RE.findall(tgt_text)
+    if src_marks != tgt_marks:
+        problems.append(f"footnote markers {src_marks} -> {tgt_marks}")
 
     # 3. untranslated leftovers in non-Arabic-script targets
     if lang in NON_ARABIC_SCRIPT:
@@ -521,6 +563,7 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
         gblock = glossary_block_for(terms, texts)
         prompt = (SYSTEM_TEMPLATE
                   .format(src=src_lang, target=lang, glossary=gblock,
+                          fixed=fixed_block(terms, lang),
                           style=style_block(policy))
                   + "\n"
                   + TASK_TEMPLATE.format(payload=payload_for(batch)))
@@ -529,7 +572,10 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
         for attempt in range(1, max_retries + 1):
             try:
                 res = generate(prompt, model=model or DEFAULT_MODEL,
-                               verbose=False)
+                               verbose=False,
+                               # an explicitly chosen model is a measured
+                               # choice: retry it, never substitute another
+                               strict=model is not None)
                 parsed = parse_response(res.text, expected)
                 missing = expected - set(parsed)
                 if missing:
