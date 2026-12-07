@@ -22,6 +22,16 @@ for d in "$ROOT"/*/; do
 
   step() { echo "  [$1] $2"; }
 
+  # resumable: a repository that already carries the workflow, the README
+  # and a built site has been through steps 1-5 — redoing them would rebuild
+  # a 100 MB site and re-upload exports for nothing
+  if [ -f "$R/.github/workflows/deploy-pages.yml" ]      && [ -f "$R/README.md" ]      && [ -f "$R/site/dist/index.html" ]; then
+    echo "================ $r ================"
+    echo "  already rolled out — skipped"
+    done_ok=$((done_ok+1))
+    continue
+  fi
+
   step 1 "README"
   python3 "$ORG/tools/build_readme.py" --repo "$R" 2>&1 | sed 's/^/       /'
 
