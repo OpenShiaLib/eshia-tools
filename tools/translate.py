@@ -22,6 +22,7 @@ Output layout (per repo):
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -32,6 +33,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from aiclient import DEFAULT_MODEL, STRONG_MODEL, generate  # noqa: E402
 from glossary import LANGS, entries_for_text, load_merged  # noqa: E402
+from textutil import strip_tashkeel  # noqa: E402
 
 TRANSLATABLE = {"p", "h"}   # page/hr/image blocks pass through untouched
 
@@ -127,11 +129,20 @@ def style_block(policy: dict) -> str:
 
 
 def payload_for(batch: list[tuple[int, dict]]) -> str:
+    """Serialise a batch for the translation API.
+
+    DUAL-LAYER RULE: the Arabic master keeps its full tashkeel; the copy that
+    goes over the wire does not. Vocalisation roughly doubles the token cost
+    and the model does not need it — but only the harakat are dropped
+    (U+064B..U+065F, U+0670). Base letters pass through untouched so the
+    model still sees hamza forms, ta marbuta and maqsurah alif.
+    """
     items = []
     for gi, blk in batch:
-        item: dict = {"i": gi, "t": blk["text"]}
+        item: dict = {"i": gi, "t": strip_tashkeel(blk["text"])}
         if blk.get("footnotes"):
-            item["f"] = [{"r": f.get("ref"), "t": f.get("text", "")}
+            item["f"] = [{"r": f.get("ref"),
+                          "t": strip_tashkeel(f.get("text") or "")}
                          for f in blk["footnotes"]]
         items.append(item)
     return json.dumps(items, ensure_ascii=False, indent=1)
@@ -279,6 +290,58 @@ def assemble(src_book: dict, segs: dict[int, dict]) -> dict:
 _GI_CACHE: dict[str, dict] = {}
 
 
+def verify_alignment(src_book: dict, tgt_book: dict) -> list[str]:
+    """Dual-layer alignment: every English block must sit on the exact
+    (chapter, block) slot of the Arabic master it came from.
+
+    This is what makes a bilingual build possible: pairing is structural, not
+    textual, so the diacritised Arabic and its translation always meet at the
+    same index. Any drift means the wrong translation would be printed beside
+    the wrong paragraph, so the caller refuses to write the output.
+    """
+    problems: list[str] = []
+    sc, tc = src_book["chapters"], tgt_book["chapters"]
+    if len(sc) != len(tc):
+        return [f"chapter count {len(sc)} != {len(tc)}"]
+
+    for ci, (s, t) in enumerate(zip(sc, tc)):
+        tag = f"ch{ci} ({s.get('id')})"
+        for key in ("id", "title", "depth", "volume", "source_ref"):
+            if s.get(key) != t.get(key):
+                problems.append(f"{tag}: {key} {s.get(key)!r} != {t.get(key)!r}")
+        if len(s["blocks"]) != len(t["blocks"]):
+            problems.append(f"{tag}: block count {len(s['blocks'])} != "
+                            f"{len(t['blocks'])}")
+            continue
+        for bi, (sb, tb) in enumerate(zip(s["blocks"], t["blocks"])):
+            if sb.get("type") != tb.get("type"):
+                problems.append(f"{tag} blk{bi}: type {sb.get('type')!r} != "
+                                f"{tb.get('type')!r}")
+                continue
+            if sb.get("type") not in TRANSLATABLE:
+                # blocks we never translate must pass through byte-identical
+                # (page/hr/image carry no `text` key at all — that is normal)
+                a = json.dumps(sb, ensure_ascii=False, sort_keys=True)
+                b = json.dumps(tb, ensure_ascii=False, sort_keys=True)
+                if a != b:
+                    problems.append(f"{tag} blk{bi}: non-translatable block "
+                                    f"({sb.get('type')}) was altered")
+                continue
+            # translatable block: the master must still carry its own text,
+            # and the slot it will be paired with must exist
+            if not (sb.get("text") or "").strip():
+                problems.append(f"{tag} blk{bi}: source text is empty — "
+                                "the Arabic master was damaged")
+            if tb.get("text") is None:
+                problems.append(f"{tag} blk{bi}: target has no text slot")
+            elif not (tb.get("text") or "").strip() and not tb.get("_untranslated"):
+                # assemble() only blanks a slot when it flags it; an empty
+                # translation with no flag means the text vanished silently
+                problems.append(f"{tag} blk{bi}: empty translation without "
+                                "_untranslated flag — text lost")
+    return problems
+
+
 def gi_of(book: dict, ci: int, bi: int) -> int:
     """Global block index (reading order). Cached per book object."""
     key = id(book)
@@ -371,6 +434,11 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
     src_book, src_lang = load_source(repo)
     if lang == src_lang:
         raise SystemExit(f"{lang} is the source language; nothing to do")
+
+    # DUAL-LAYER RULE: the master file is read-only for this tool. Fingerprints
+    # it now so the end of the run can prove no tashkeel (or any text) moved.
+    src_path = repo / "content" / src_lang / "book.json"
+    master_digest = hashlib.sha256(src_path.read_bytes()).hexdigest()
 
     # --------------------------------------------------------------------
 
@@ -526,7 +594,21 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
         encoding="utf-8")
 
     # assemble output
+    if hashlib.sha256(src_path.read_bytes()).hexdigest() != master_digest:
+        raise SystemExit(
+            "[translate] REFUSED: the Arabic master (content/"
+            f"{src_lang}/book.json) changed during the run — dual-layer rule "
+            "violated, refusing to publish a translation built on it")
     out = assemble(src_book, segs)
+    problems = verify_alignment(src_book, out)
+    if problems:
+        # Never write a misaligned translation: the bilingual pairing would
+        # print English beside the wrong Arabic paragraph.
+        print(f"[translate] ALIGNMENT FAILED ({len(problems)}); "
+              "output NOT written:")
+        for p in problems[:20]:
+            print(f"  - {p}")
+        return 1
     (out_dir / "book.json").write_text(
         json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     (out_dir / "book.md").write_text(render_markdown(out), encoding="utf-8")
