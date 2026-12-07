@@ -308,6 +308,22 @@ terms:
       hi: "(सर्वोच्च)"
       ur: "( تعالیٰ)"
 
+  - source: رضی الله عنها
+    kind: formula
+    note: "feminine form — the masculine عنه does NOT match it (word boundary)"
+    variants: ["رضی الله عنها"]
+    render:
+      en: "(may God be pleased with her)"
+      fa: "رضی الله عنها"
+      ar: "رضی الله عنها"
+      fr: "(que Dieu soit satisfait d'elle)"
+      es: "(que Dios esté complacido con ella)"
+      pt: "(que Deus esteja contente com ela)"
+      ru: "(да будет доволен ею Бог)"
+      zh: "(愿主喜悦她)"
+      hi: "(अल्लाह उनसे प्रसन्न हों)"
+      ur: "رضی اللہ عنہا"
+
   - source: بسم الله الرحمن الرحیم
     kind: refrain
     note: "basmalah — always at the start of a surah / chapter"
@@ -491,7 +507,7 @@ terms:
   - source: القرآن المبين
     kind: name
     note: "the Clear/Manifest Qur'an; fixed rendering"
-    variants: ["القرآن البین", "القرآن الکریم"]
+    variants: ["القرآن البین"]
     always: true
     render:
       en: "Manifest Qur'an"

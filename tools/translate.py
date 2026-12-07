@@ -22,7 +22,6 @@ Output layout (per repo):
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import re
 import sys
@@ -31,6 +30,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bookio  # noqa: E402
 from aiclient import DEFAULT_MODEL, STRONG_MODEL, generate  # noqa: E402
 from glossary import LANGS, entries_for_text, load_merged  # noqa: E402
 from textutil import strip_tashkeel  # noqa: E402
@@ -429,16 +429,16 @@ def load_source(repo: Path) -> tuple[dict, str]:
     bookyml = (repo / "book.yml").read_text(encoding="utf-8")
     m = re.search(r'^language:\s*"?([a-zA-Z-]+)"?\s*$', bookyml, re.M)
     src_lang = (m.group(1) if m else "ar").lower()
-    path = repo / "content" / src_lang / "book.json"
-    if not path.exists():
-        raise SystemExit(f"missing {path}; run extract_epub.py first")
-    return json.loads(path.read_text(encoding="utf-8")), src_lang
+    try:
+        return bookio.load_book(repo, src_lang), src_lang
+    except bookio.BookError as exc:
+        raise SystemExit(f"{exc}; run extract_epub.py first")
 
 
 def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
               workers: int = 8, limit: int | None = None,
               max_retries: int = 2, verbose: bool = True,
-              force: bool = False) -> int:
+              force: bool = False, redo_flags: bool = False) -> int:
     if lang not in LANGS:
         raise SystemExit(f"language {lang} not in glossary LANGS {LANGS}")
 
@@ -479,8 +479,8 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
 
     # DUAL-LAYER RULE: the master file is read-only for this tool. Fingerprints
     # it now so the end of the run can prove no tashkeel (or any text) moved.
-    src_path = repo / "content" / src_lang / "book.json"
-    master_digest = hashlib.sha256(src_path.read_bytes()).hexdigest()
+    # covers manifest + every shard, so an edited part is caught too
+    master_digest = bookio.fingerprint(repo, src_lang)
 
     # --------------------------------------------------------------------
 
@@ -498,8 +498,10 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
     # the source shifts indices; silently keeping them would attach the wrong
     # translation to the wrong paragraph.
     valid_idx = set()
+    blocks_by_gi: dict[int, dict] = {}
     for ci, ch in enumerate(src_book["chapters"]):
         for bi, blk in enumerate(ch["blocks"]):
+            blocks_by_gi[gi_of(src_book, ci, bi)] = blk
             if is_translatable(blk):
                 valid_idx.add(gi_of(src_book, ci, bi))
     orphans = sorted(set(segs) - valid_idx)
@@ -513,6 +515,23 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
         seg_path.write_text(
             json.dumps({str(k): v for k, v in segs.items()},
                        ensure_ascii=False), encoding="utf-8")
+
+    # REGENERATE THE SEGMENTS THAT FAIL QA. A stored segment is never re-sent
+    # on an ordinary re-run, so a defect that survived max_retries would stay
+    # for good. This re-queues exactly those, and nothing else.
+    if redo_flags and segs:
+        bad = [gi for gi, seg in sorted(segs.items())
+               if gi in blocks_by_gi
+               and qa_segment(blocks_by_gi[gi], seg, lang, terms)]
+        if bad:
+            print(f"[translate] re-queueing {len(bad)} segment(s) that fail QA")
+            for gi in bad:
+                segs.pop(gi, None)
+            seg_path.write_text(
+                json.dumps({str(k): v for k, v in segs.items()},
+                           ensure_ascii=False), encoding="utf-8")
+        else:
+            print("[translate] every stored segment passes QA")
 
     # build work list
     work: list[tuple[int, dict]] = []
@@ -640,10 +659,10 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
         encoding="utf-8")
 
     # assemble output
-    if hashlib.sha256(src_path.read_bytes()).hexdigest() != master_digest:
+    if bookio.fingerprint(repo, src_lang) != master_digest:
         raise SystemExit(
             "[translate] REFUSED: the Arabic master (content/"
-            f"{src_lang}/book.json) changed during the run — dual-layer rule "
+            f"{src_lang}/) changed during the run — dual-layer rule "
             "violated, refusing to publish a translation built on it")
     out = assemble(src_book, segs)
     problems = verify_alignment(src_book, out)
@@ -655,8 +674,7 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
         for p in problems[:20]:
             print(f"  - {p}")
         return 1
-    (out_dir / "book.json").write_text(
-        json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    bookio.save_book(repo, lang, out)
     (out_dir / "book.md").write_text(render_markdown(out), encoding="utf-8")
 
     untranslated = sum(
@@ -691,6 +709,9 @@ def main():
                     help="print coverage and exit")
     ap.add_argument("--force", action="store_true",
                     help="bypass the published-source gate (demonstration only)")
+    ap.add_argument("--redo-flags", action="store_true",
+                    help="re-queue stored segments that fail QA and regenerate "
+                         "exactly those (an ordinary re-run skips them)")
     a = ap.parse_args()
     repo = Path(a.repo)
 
@@ -716,7 +737,7 @@ def main():
     sys.exit(translate(repo, a.lang, model=model,
                        batch_chars=a.batch_chars, workers=a.workers,
                        limit=a.limit, max_retries=a.retries,
-                       force=a.force))
+                       force=a.force, redo_flags=a.redo_flags))
 
 
 if __name__ == "__main__":

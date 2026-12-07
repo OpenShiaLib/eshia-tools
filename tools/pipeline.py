@@ -25,6 +25,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bookio  # noqa: E402
+
 TOOLS = Path(__file__).resolve().parent
 ORG = TOOLS.parent
 BOOKS = Path("/home/seyal/Eshia-books")
@@ -72,9 +75,7 @@ def repo_status(repo: Path) -> dict:
     stages = yml.get("stages", {})
 
     content = repo / "content"
-    langs = sorted(p.name for p in content.iterdir()
-                   if p.is_dir() and (p / "book.json").exists()) \
-        if content.is_dir() else []
+    langs = bookio.available_langs(repo)
 
     # evidence-based stage detection (book.yml can lag behind reality)
     detected: dict[str, str] = {}

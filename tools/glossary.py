@@ -28,6 +28,7 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bookio  # noqa: E402
 from aiclient import STRONG_MODEL, generate  # noqa: E402
 
 ORG = Path("/home/seyal/Eshia")
@@ -90,24 +91,46 @@ def entries_for_text(terms: list[dict], text: str,
 
     Matching is diacritic- and variant-aware (see textutil): the book is fully
     vowelled while glossary sources are written plain.
+
+    Where two terms overlap, the LONGEST one wins. `القرآن` sits inside
+    `القرآن المبين`, and requiring both renderings at once pushes the model
+    into a blend like "Manifest Holy Qur'an". The specific term is what the
+    author wrote; the shorter one adds nothing.
     """
     from textutil import find_spans
     langs = langs or LANGS
     hits = []
     for t in terms:
         candidates = [t.get("source") or ""] + list(t.get("variants") or [])
-        matched = None
+        matched, spans = None, []
         for cand in candidates:
-            if cand and find_spans(text, cand):
-                matched = cand
-                break
+            if not cand:
+                continue
+            sp = find_spans(text, cand)
+            if sp and (matched is None or len(cand) > len(matched)):
+                matched, spans = cand, sp
         if not matched:
             continue
         render = (t.get("render") or {}).get(langs[0])
         hits.append({"source": t.get("source"), "matched": matched,
                      "render": render, "note": t.get("note", ""),
-                     "kind": t.get("kind", "")})
-    return hits
+                     "kind": t.get("kind", ""), "_spans": spans})
+
+    # longest match wins where two different terms cover the same characters
+    accepted: list[dict] = []
+    dropped: set[int] = set()
+    for h in sorted(hits, key=lambda h: -len(h["matched"])):
+        if any(_overlaps(h["_spans"], a["_spans"]) for a in accepted):
+            dropped.add(id(h))
+        else:
+            accepted.append(h)
+    for h in hits:
+        h.pop("_spans", None)
+    return [h for h in hits if id(h) not in dropped]
+
+
+def _overlaps(a: list[tuple[int, int]], b: list[tuple[int, int]]) -> bool:
+    return any(s1 < e2 and s2 < e1 for s1, e1 in a for s2, e2 in b)
 
 
 # --------------------------------------------------------------- validate
@@ -188,11 +211,11 @@ def extract_terms(repo: Path, n: int = 40, force: bool = False) -> int:
     bookyml = (repo / "book.yml").read_text(encoding="utf-8")
     m = re.search(r'^language:\s*"?([a-zA-Z-]+)"?\s*$', bookyml, re.M)
     src_lang = (m.group(1) if m else "ar").lower()
-    book_path = repo / "content" / src_lang / "book.json"
-    if not book_path.exists():
-        print(f"missing {book_path} — run extract_epub.py first")
+    try:
+        book = bookio.load_book(repo, src_lang)
+    except bookio.BookError as exc:
+        print(f"{exc} — run extract_epub.py first")
         return 1
-    book = json.loads(book_path.read_text(encoding="utf-8"))
     # sample spread across chapters so we see the whole vocabulary
     excerpts = []
     chapters = book["chapters"]

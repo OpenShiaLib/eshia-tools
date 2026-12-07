@@ -29,6 +29,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bookio  # noqa: E402
 from lxml import html as lhtml
 
 from extract_epub import BlockBuilder  # noqa: E402
@@ -90,10 +91,10 @@ def source_chars(repo: Path) -> tuple[int, int, list[tuple[int, str]]]:
 
 
 def run_qa(repo: Path, lang: str) -> dict:
-    book_path = repo / "content" / lang / "book.json"
-    if not book_path.exists():
-        raise SystemExit(f"missing {book_path} — run extract_epub.py first")
-    book = json.loads(book_path.read_text(encoding="utf-8"))
+    try:
+        book = bookio.load_book(repo, lang)
+    except bookio.BookError as exc:
+        raise SystemExit(f"{exc} — run extract_epub.py first")
     chapters = book["chapters"]
 
     blocking: list[str] = []

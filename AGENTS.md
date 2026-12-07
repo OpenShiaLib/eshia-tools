@@ -48,6 +48,17 @@ Goal: web publication first, then printable PDF, then translations — so resear
      معربِ متناظر متصل می‌شود و `translate.verify_alignment` پیش از نوشتنِ
      خروجی آن را می‌سنجد؛ در خروجیِ دوزبانه، عربیِ معرب و انگلیسی همیشه
      کنارِ هم می‌نشینند.
+10. **بدون Git LFS — با تکه‌تکه‌سازی (sharding).** LFS سهمیهٔ فضای ذخیره‌سازی
+    را می‌گیرد و هر clone را سنگین می‌کند؛ پس هرگز. GitHub به فایلِ بیش از
+    **۱۰۰MB** اجازهٔ push نمی‌دهد، پس هر `book.json` بزرگ‌تر از **۴۰MB** به
+    `content/<lang>/parts/` (حدود ۲–۵MB هر بخش، در مرزِ جلد یا فصل) تقسیم
+    می‌شود و یک `manifest.json` سبک ترتیب و ارجاعش را نگه می‌دارد.
+    - **فایلِ اشتقاقیِ `content/*/book.md` هرگز کامیت نمی‌شود** —
+      `book.json` تنبع حقیقت است و آن را بازتولید می‌کند.
+    - هیچ ابزاری مستقیم `book.json` را نمی‌خواند؛ همه از
+      **`tools/bookio.py`** می‌گذرند (`load_book` / `save_book` /
+      `available_langs` / `fingerprint`)، چون شکلِ روی دیسک را فقط آن می‌داند.
+    - جزئیات در `SCHEMA.md` بخش ۱٫۱.
 
 ## ساختار مخزن / Repo layout
 

@@ -26,6 +26,7 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bookio  # noqa: E402
 from aiclient import STRONG_MODEL, generate  # noqa: E402
 
 ORG = Path("/home/seyal/Eshia")
@@ -162,8 +163,7 @@ def cmd_check(repo: Path) -> int:
     lang = _src_lang(repo)
     rules, notes = load_rules(repo)
     applicable = rules_for_lang(rules, lang)
-    book = json.loads((repo / "content" / lang / "book.json").read_text(
-        encoding="utf-8"))
+    book = bookio.load_book(repo, lang)
     texts = [b.get("text", "") for c in book["chapters"] for b in c["blocks"]
              if b.get("type") == "p"]
     texts += [f.get("text", "") for c in book["chapters"]
@@ -191,8 +191,7 @@ def cmd_apply(repo: Path, commit: bool) -> int:
     lang = _src_lang(repo)
     rules, _ = load_rules(repo)
     applicable = rules_for_lang(rules, lang)
-    path = repo / "content" / lang / "book.json"
-    book = json.loads(path.read_text(encoding="utf-8"))
+    book = bookio.load_book(repo, lang)
 
     changed = 0
     log_lines = [f"# clarify {repo.name}/{lang}"]
@@ -222,11 +221,10 @@ def cmd_apply(repo: Path, commit: bool) -> int:
     print(f"{repo.name} ({lang}): {changed} text unit(s) clarified"
           f"{'' if commit else '  [dry run]'}")
     if commit:
-        path.write_text(json.dumps(book, ensure_ascii=False, indent=1),
-                        encoding="utf-8")
+        primary = bookio.save_book(repo, lang, book)
         out = repo / "content" / lang / "clarify.log"
         out.write_text("\n".join(log_lines) + "\n", encoding="utf-8")
-        print(f"   wrote {path}")
+        print(f"   wrote {primary}")
         print(f"   log   {out}")
     else:
         for line in log_lines[1:25]:
@@ -237,8 +235,7 @@ def cmd_apply(repo: Path, commit: bool) -> int:
 def cmd_draft(repo: Path) -> int:
     """Ask the model for NEW entries it found opaque — proposed only."""
     lang = _src_lang(repo)
-    book = json.loads((repo / "content" / lang / "book.json").read_text(
-        encoding="utf-8"))
+    book = bookio.load_book(repo, lang)
     existing, _ = load_rules(repo)
     known = {e.get("id") for e in existing}
 

@@ -24,7 +24,6 @@ Stages this sits between:
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 from collections import Counter
@@ -33,6 +32,7 @@ from pathlib import Path
 from clarify import load_rules, rules_for_lang, apply_rules
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bookio  # noqa: E402
 
 REPLACEMENT = "\ufffd"
 BOM = "\ufeff"
@@ -149,10 +149,10 @@ def clean_text(t: str) -> tuple[str, list[str]]:
 
 
 def process(repo: Path, lang: str, dry_run: bool) -> int:
-    src = repo / "content" / lang / "book.json"
-    if not src.exists():
-        raise SystemExit(f"missing {src} — run extract_epub.py first")
-    book = json.loads(src.read_text(encoding="utf-8"))
+    try:
+        book = bookio.load_book(repo, lang)
+    except bookio.BookError as exc:
+        raise SystemExit(f"{exc} — run extract_epub.py first")
 
     rules, _notes = load_rules(repo)
     applicable = rules_for_lang(rules, lang)
@@ -346,9 +346,7 @@ def process(repo: Path, lang: str, dry_run: bool) -> int:
         print("     dry-run: nothing written")
         return 0
 
-    out = repo / "content" / lang / "book.json"
-    out.write_text(json.dumps(new_book, ensure_ascii=False, indent=1),
-                   encoding="utf-8")
+    bookio.save_book(repo, lang, new_book)
 
     log = repo / "content" / lang / "preprocess.log"
     log.write_text(

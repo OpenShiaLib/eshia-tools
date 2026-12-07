@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import re
 import shutil
 import subprocess
@@ -29,6 +28,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bookio  # noqa: E402
 import build_epub    # noqa: E402
 import build_pdf      # noqa: E402
 
@@ -91,9 +91,7 @@ def main() -> None:
                       (repo / "book.yml").read_text(encoding="utf-8"), re.M)
         lang = (m.group(1) if m else "ar").lower()
 
-    slug = json.loads(
-        (repo / "content" / lang / "book.json").read_text(encoding="utf-8")
-    ).get("slug", repo.name)
+    slug = bookio.load_book(repo, lang).get("slug", repo.name)
 
     # ---- 1. build the three outputs from the one source -------------------
     print("[release] building EPUB ...")
@@ -137,8 +135,7 @@ def main() -> None:
     (out / "SHA256SUMS").write_text("\n".join(sums) + "\n", encoding="utf-8")
 
     # release notes
-    book = json.loads((repo / "content" / lang / "book.json").read_text(
-        encoding="utf-8"))
+    book = bookio.load_book(repo, lang)
     title = next((c["title"] for c in book["chapters"] if c.get("title")),
                  slug)
     notice = NOTICE.get(lang, NOTICE["en"])

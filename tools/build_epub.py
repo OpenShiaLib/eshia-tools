@@ -27,6 +27,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bookio  # noqa: E402
 
 DC = "http://purl.org/dc/elements/1.1/"
 OPF = "http://www.idpf.org/2007/opf"
@@ -150,10 +151,10 @@ def notes_section(notes: list[tuple[str, str]]) -> str:
 
 
 def build(repo: Path, lang: str, version: str) -> Path:
-    src = repo / "content" / lang / "book.json"
-    if not src.exists():
-        raise SystemExit(f"missing {src} — run extract_epub.py first")
-    book = json.loads(src.read_text(encoding="utf-8"))
+    try:
+        book = bookio.load_book(repo, lang)
+    except bookio.BookError as exc:
+        raise SystemExit(f"{exc} — run extract_epub.py first")
 
     slug = book.get("slug") or repo.name
     rtl = book.get("direction") == "rtl"

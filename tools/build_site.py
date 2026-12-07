@@ -26,6 +26,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bookio  # noqa: E402
 from fonts import GOOGLE_FONTS, ensure_canonical  # noqa: E402
 
 ORG = Path("/home/seyal/Eshia")
@@ -71,10 +72,7 @@ def available_langs(repo: Path) -> list[str]:
     c = repo / "content"
     if not c.is_dir():
         return []
-    return sorted(
-        p.name for p in c.iterdir()
-        if p.is_dir() and (p / "book.json").exists()
-    )
+    return bookio.available_langs(repo)
 
 
 def inject(repo: Path, site: Path, langs: list[str]) -> dict:
@@ -88,9 +86,11 @@ def inject(repo: Path, site: Path, langs: list[str]) -> dict:
 
     chapters = {}
     for lang in langs:
-        src = repo / "content" / lang / "book.json"
-        shutil.copy2(src, data / f"{lang}.json")
-        book = json.loads(src.read_text(encoding="utf-8"))
+        # the site data file is always the merged single-file shape,
+        # whatever shape the repository keeps on disk
+        book = bookio.load_book(repo, lang)
+        (data / f"{lang}.json").write_text(
+            json.dumps(book, ensure_ascii=False), encoding="utf-8")
         chapters[lang] = len(book.get("chapters", []))
 
         # media referenced by this language's content
@@ -124,9 +124,7 @@ def inject(repo: Path, site: Path, langs: list[str]) -> dict:
 
 
 def _count_chapters(repo: Path, lang: str) -> int:
-    book = json.loads((repo / "content" / lang / "book.json").read_text(
-        encoding="utf-8"))
-    return len(book.get("chapters", []))
+    return len(bookio.load_book(repo, lang).get("chapters", []))
 
 
 
@@ -190,7 +188,7 @@ def build(repo: Path, *, serve: bool = False, skip_install: bool = False,
           engine: str = DEFAULT_ENGINE) -> Path:
     langs = available_langs(repo)
     if not langs:
-        raise SystemExit(f"no content/*/book.json under {repo}")
+        raise SystemExit(f"no content/*/ book under {repo}")
 
     template = TEMPLATES[engine]
     if not template.is_dir():

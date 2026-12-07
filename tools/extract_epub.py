@@ -20,9 +20,12 @@ import argparse
 import html as htmllib
 import json
 import re
-import shutil
+import sys
 import zipfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bookio  # noqa: E402
 
 from lxml import html as lhtml
 
@@ -447,8 +450,7 @@ def extract_repo(repo: Path, lang: str | None = None, verbose: bool = True):
 
     out_dir = repo / "content" / lang
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "book.json").write_text(
-        json.dumps(book, ensure_ascii=False, indent=1), encoding="utf-8")
+    bookio.save_book(repo, lang, book)
     (out_dir / "book.md").write_text(render_markdown(book), encoding="utf-8")
 
     if verbose:

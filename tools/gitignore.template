@@ -1,15 +1,25 @@
 # Eshia repository ignore rules — keep build outputs out of git.
-# Synced to every book repository by tools/sync_gitignore.py (see AGENTS.md).
+# Synced to every book repository by hand from tools/gitignore.template.
 #
 # Tracked:  source/*.epub, content/ (canonical text), book.yml, glossary.yml,
 #           PURPOSE.md, AGENTS.md, README.md, qa-report.md
 # Ignored:  everything regenerable from those.
+#
+# No Git LFS anywhere: LFS eats the account's storage quota and makes every
+# clone heavier. Books too big for GitHub's 100 MB per-file limit are
+# SHARDED instead — content/<lang>/manifest.json + parts/*.json, read back
+# transparently by tools/bookio.py.
 
 # ---- generated build outputs -------------------------------------------
 site/
 pdf/
 epub/
 release/
+
+# ---- derived exports of the canonical text ------------------------------
+# book.json is the single source of truth; book.md is regenerated from it
+# and is far larger (bahar-al-anvar: 193 MB json vs 167 MB md).
+content/*/book.md
 
 # ---- dependencies / caches ---------------------------------------------
 node_modules/

@@ -408,18 +408,46 @@ mkdirSync(PUBLIC_DL, { recursive: true });
 const ALL = ['ar', 'fa', 'ur', 'en', 'fr', 'es', 'pt', 'ru', 'zh', 'hi'];
 const SOURCE = 'ar'; // the language the text was extracted in
 
+// content/<lang> is stored either as one book.json or — when it is too large
+// for GitHub's 100 MB per-file limit — as manifest.json plus parts/*.json.
+// Sharding replaces Git LFS (AGENTS.md). Both shapes load to the same object,
+// so nothing downstream knows which one is on disk.
+function loadBook(lang) {
+  const dir = join(SRC, lang);
+  const mp = join(dir, 'manifest.json');
+  if (existsSync(mp)) {
+    const man = JSON.parse(readFileSync(mp, 'utf8'));
+    const book = {};
+    for (const [k, v] of Object.entries(man)) {
+      if (k !== 'sharded' && k !== 'parts' && k !== 'totals') book[k] = v;
+    }
+    book.chapters = [];
+    for (const entry of man.parts || []) {
+      const part = JSON.parse(readFileSync(join(dir, entry.file), 'utf8'));
+      book.chapters.push(...(part.chapters || []));
+    }
+    const want = man.totals && man.totals.chapters;
+    if (want != null && want !== book.chapters.length) {
+      throw new Error(`${lang}: manifest says ${want} chapters, shards hold `
+                      + `${book.chapters.length}`);
+    }
+    return book;
+  }
+  const p = join(dir, 'book.json');
+  return existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null;
+}
+
 // Languages that actually have translated content…
 const have = [];
 for (const entry of ALL) {
-  const p = join(SRC, entry, 'book.json');
-  if (!existsSync(p)) continue;
-  const book = JSON.parse(readFileSync(p, 'utf8'));
+  const book = loadBook(entry);
+  if (!book) continue;
   if (!Array.isArray(book.chapters) || !book.chapters.length) continue;
   have.push({ lang: entry, book });
 }
 
 if (!have.length) {
-  console.error('[generate-docs] no content/*/book.json found under', SRC);
+  console.error('[generate-docs] no content/*/ book found under', SRC);
   process.exit(1);
 }
 

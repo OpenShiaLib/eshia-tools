@@ -24,6 +24,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bookio  # noqa: E402
 from fonts import FONT_BY_LANG, provision  # noqa: E402
 
 CONTEXT_BIN = "/home/seyal/context/tex/texmf-linux-64/bin"
@@ -220,10 +221,10 @@ LANG_NAMES = {
 def build(repo: Path, lang: str, *, paper: str = "A4",
           sample: int | None = None, keep_tex: bool = True) -> Path:
     global _IMG_LANG
-    book_path = repo / "content" / lang / "book.json"
-    if not book_path.exists():
-        raise SystemExit(f"missing {book_path} — run extract/translate first")
-    book = json.loads(book_path.read_text(encoding="utf-8"))
+    try:
+        book = bookio.load_book(repo, lang)
+    except bookio.BookError as exc:
+        raise SystemExit(f"{exc} — run extract/translate first")
     _IMG_LANG = book.get("source_language") or "ar"
 
     rtl = book.get("direction") == "rtl" or lang in RTL_LANGS
