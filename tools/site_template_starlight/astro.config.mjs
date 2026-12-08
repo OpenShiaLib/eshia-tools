@@ -25,7 +25,13 @@ export default defineConfig({
   build: { format: 'directory' },
   compressHTML: true,
   trailingSlash: 'ignore',
-  site: 'https://example.invalid', // overridden per repository at publish time
+  // GitHub Pages serves a project site from /<repo>/, not the domain root.
+  // Without `base` every stylesheet, module and internal link resolves to
+  // https://openshialib.github.io/_astro/... and 404s — the page then renders
+  // as unstyled HTML with no sidebar. The slug comes from _meta.json, which
+  // build_site.py writes from book.yml.
+  site: 'https://openshialib.github.io',
+  base: `/${meta.slug}/`,
   integrations: [
     starlight({
       // Brand only: it is appended to every <title>. A full English sentence

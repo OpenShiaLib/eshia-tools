@@ -11,7 +11,7 @@ What it does
 4. copies extracted media        -> <repo>/site/public/media/
 5. npm install && npm run build  -> <repo>/site/dist/
 
-`dist/` is a plain static directory: serve it with any static file server.
+`dist/` is a plain static directory. It carries the GitHub Pages base path (`/<repo>/`), so serve it with `--serve` (Astro preview, which knows the base) or mount it under that prefix — opening dist/ at the domain root would 404 every asset.
 The site ships the required "publication is not endorsement" notice on every
 page (see PURPOSE.md).
 """

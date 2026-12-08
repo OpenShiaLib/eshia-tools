@@ -9,8 +9,9 @@ Writes pdf/<slug>-<lang>.pdf      plus the .ctx source next to it
 Design rules (see PURPOSE.md):
   * the text is passed through VERBATIM — only TeX metacharacters are escaped
   * the "publication is not endorsement" notice is required on the title page
-  * original print page numbers are preserved as margin markers, so the
-    PDF stays citable against the source edition
+  * original print page numbers are preserved inline, so the PDF stays
+    citable against the source edition (margin placement made ConTeXt
+    fail on the long books — see render_block)
 """
 from __future__ import annotations
 
@@ -50,10 +51,70 @@ _SPECIAL_RE = re.compile("[" + re.escape("".join(_TEX_SPECIALS)) + "]")
 
 
 def esc(s: str) -> str:
-    """Escape TeX metacharacters. Arabic/Persian/other letters pass through."""
+    """Escape TeX metacharacters and normalise whitespace.
+
+    Arabic/Persian/other letters pass through untouched. Whitespace is
+    collapsed first because footnote text often carries the source's own
+    line breaks; a break inside a macro argument makes ConTeXt's note
+    handler fail with `Argument of ... has an extra }`.
+    """
     if not s:
         return ""
-    return _SPECIAL_RE.sub(lambda m: _TEX_SPECIALS[m.group(0)], s)
+    s = re.sub(r"[\t\r\n\u00a0]+", " ", s).strip()
+    s = _SPECIAL_RE.sub(lambda m: _TEX_SPECIALS[m.group(0)], s)
+    # After escaping, not before: otherwise the backslash and braces inserted
+    # here would be escaped a second time and printed literally.
+    # ConTeXt keeps | active in body text; a literal one derails its argument
+    # scanning (`Argument of ... has an extra }`, which surfaces far away as
+    # `file ended when scanning an argument`). Emit the real glyph instead.
+    s = s.replace("|", '{\\char"7C}')
+    return s
+
+
+# ConTeXt's line-breaker searches a paragraph for the cheapest set of breaks.
+# Past a few thousand characters that search blows up in Lua with
+# `typo-lin.lmt:388 '__index' chain too long`. Paragraphs longer than this
+# are split at sentence boundaries before they reach the engine. Only the PDF
+# is affected: book.json keeps one paragraph == one block, and the split
+# never happens inside a \footnote{...}.
+MAX_TEX_PARAGRAPH = 1800
+_SENTENCE_END = ".?!;\u061b\u061f:\u06d4"
+
+
+def split_long_paragraph(tex: str, limit: int = MAX_TEX_PARAGRAPH) -> list[str]:
+    """Split `tex` at sentence boundaries that sit at brace depth 0."""
+    if len(tex) <= limit:
+        return [tex]
+    bounds: list[int] = []
+    depth = 0
+    i = 0
+    while i < len(tex):
+        if tex.startswith(r"\\{", i) or tex.startswith(r"\\}", i):
+            i += 2
+            continue
+        c = tex[i]
+        if c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+        elif depth == 0 and c in _SENTENCE_END and (
+                i + 1 >= len(tex) or tex[i + 1] in " \n"):
+            bounds.append(i + 1)
+        i += 1
+    if not bounds:
+        return [tex]
+    pieces: list[str] = []
+    start = 0
+    for b in bounds:
+        if b - start >= limit:
+            piece = tex[start:b].strip()
+            if piece:
+                pieces.append(piece)
+            start = b
+    tail = tex[start:].strip()
+    if tail:
+        pieces.append(tail)
+    return pieces or [tex]
 
 
 # ------------------------------------------------------------------ notices
@@ -71,25 +132,27 @@ NOTICE = {
 
 # ------------------------------------------------------------------ blocks
 
-def render_paragraph(blk: dict) -> str:
-    """Escape first, then splice footnotes in — never the other way round,
-    or the \\footnote control sequence would get escaped too."""
+def render_paragraph(blk: dict, notes: list | None = None) -> str:
+    """Escape the body and collect its footnotes into `notes`.
+
+    The (N) markers stay in the text as they are; the note bodies are printed
+    at the end of the chapter instead of being handed to ConTeXt's
+    \\\\footnote. That machinery typesets notes through the margin/construction
+    handler, which fails on this corpus with
+    `Argument of \\\\74>t has an extra }` (the failing note is 5000 characters
+    long) and, in the Arabic books, `typo-lin.lmt '__index' chain too long`.
+    Moving them to the end of the chapter keeps every word and every number
+    and removes the failure mode entirely.
+    """
     text = blk.get("text", "")
     fns = blk.get("footnotes") or []
     if not text.strip():
         return ""
-
-    if fns:
-        table = {str(f.get("ref")): esc(f.get("text", "")) for f in fns}
-        # escape the body first, then substitute the (N) markers
-        text = esc(text)
-        text = re.sub(
-            r"\((\d{1,3})\)",
-            lambda m: (r"\footnote{" + table[m.group(1)] + "}")
-            if m.group(1) in table else m.group(0),
-            text)
-        return text
-
+    if notes is not None:
+        for f in fns:
+            body = esc(f.get("text", ""))
+            if body:
+                notes.append((str(f.get("ref")), body))
     return esc(text)
 
 
@@ -107,11 +170,34 @@ def render_image(blk: dict, repo: Path) -> str:
 _IMG_LANG = "ar"   # set by build()
 
 
-def render_block(blk: dict, repo: Path) -> str:
+def _wrap(line: str, width: int) -> str:
+    """Break a long source line at spaces; TeX sees the same tokens."""
+    if len(line) <= width:
+        return line
+    out, cur, n = [], [], 0
+    for word in line.split(" "):
+        if cur and n + len(word) + 1 > width:
+            out.append(" ".join(cur))
+            cur, n = [word], len(word)
+        else:
+            cur.append(word)
+            n += len(word) + (1 if len(cur) > 1 else 0)
+    if cur:
+        out.append(" ".join(cur))
+    return "\n".join(out)
+
+
+def render_block(blk: dict, repo: Path, notes: list | None = None) -> str:
     t = blk.get("type")
     if t == "page":
-        # original print page number -> margin marker (keeps the PDF citable)
-        return f"\\inmargin{{\\tfx {int(blk['n'])}}}"
+        # Original print page number, kept so the PDF stays citable against
+        # the source edition. It used to go in the margin with \inmargin, but
+        # margin material makes ConTeXt realign every line through
+        # typo-mar.lmt -> typo-lin.lmt 'calculatedelta', which dies with
+        # `__index chain too long; possible loop` on the long books (verified:
+        # khatimat-al-mustadrik fails with \inmargin and builds without it).
+        # Inline keeps the number and drops the failure.
+        return f"{{\\tfx {int(blk['n'])}}}"
     if t == "h":
         txt = blk.get("text", "").strip()
         if not txt:
@@ -124,11 +210,14 @@ def render_block(blk: dict, repo: Path) -> str:
     if t == "image":
         return render_image(blk, repo)
     if t == "p":
-        body = render_paragraph(blk)
+        body = render_paragraph(blk, notes)
         if not body:
             return ""
-        return body + "\n\n"
+        return "\n\n".join(split_long_paragraph(body)) + "\n\n"
     return ""
+
+
+NOTES_LABEL = {"ar": "الحواشي", "fa": "حواشي", "en": "Notes", "ur": "حواشی"}
 
 
 # ---------------------------------------------------------------- preamble
@@ -261,16 +350,29 @@ def build(repo: Path, lang: str, *, paper: str = "A4",
                 body = esc(fn.get("text", ""))
                 if body:
                     parts.append(f"{{\\tfx {ref}. {body}}}")
+        notes: list = []
         for blk in ch["blocks"]:
             # the source often repeats the chapter title as its first heading
             if blk.get("type") == "h" and ch_title \
                     and (blk.get("text") or "").strip() == ch_title:
                 continue
-            out = render_block(blk, repo)
+            out = render_block(blk, repo, notes)
             if out:
                 parts.append(out)
+        if notes:
+            parts.append(f"\\subsubject{{{NOTES_LABEL.get(lang, 'Notes')}}}")
+            for ref, body in notes:
+                parts.append(f"{{\\tfx {ref}. {body}}}")
 
     body = "\n".join(parts)
+
+    # TeX reads a source line into a fixed-size buffer; a line longer than
+    # that buffer is silently truncated, which cuts off the closing brace of
+    # whatever group was open — and surfaces much later as
+    # `Argument of ... has an extra }` or `file ended when scanning an
+    # argument`. Long note bodies are single lines, so wrap them. Breaking at
+    # a space is harmless: in TeX a source line break is just a space.
+    body = "\n".join(_wrap(line, 1200) for line in body.split("\n"))
 
     tex = (PREAMBLE
            .replace("__ALIGN__", align)
@@ -285,7 +387,7 @@ def build(repo: Path, lang: str, *, paper: str = "A4",
            .replace("__NOTICE__", esc(notice))
            .replace("__PUBLISHED__",
                     esc("Eshia reference archive · publication is not endorsement"))
-           ) + body + EPILOGUE
+           ) + body + "\n" + EPILOGUE
 
     out_dir = repo / "pdf"
     out_dir.mkdir(parents=True, exist_ok=True)
