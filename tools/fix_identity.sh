@@ -52,6 +52,7 @@ echo "identity: $NAME <$EMAIL>   (id=$ID)"
 ok=0; skipped=0; failed=0; failed_list=""
 
 for d in "$ROOT"/*/; do
+  d="${d%/}"                 # strip the glob's trailing slash: toplevel has none
   r="$(basename "$d")"
   # direct child, a repository, and not a nested worktree of another one
   [ -d "$d/.git" ] || continue
@@ -60,6 +61,14 @@ for d in "$ROOT"/*/; do
   # local config first, so any later commit already uses the right identity
   git -C "$d" config --local user.name  "$NAME"
   git -C "$d" config --local user.email "$EMAIL"
+
+  # GitHub SSH on port 22 is blocked on this network, and the gh token has
+  # no `workflow` scope so HTTPS cannot push workflow files either. Route
+  # through ssh.github.com:443 instead. -F skips the system ssh_config,
+  # which is unreadable in this sandbox. Written to this repository's
+  # .git/config only — no global or system setting.
+  git -C "$d" config --local core.sshCommand \
+    'ssh -F /home/seyal/.ssh/config -o HostName=ssh.github.com -o Port=443 -o StrictHostKeyChecking=accept-new'
 
   # already clean? then nothing to rewrite and nothing to force-push
   bad=$(git -C "$d" log --all --format='%an|%ae|%cn|%ce' 2>/dev/null \

@@ -6,6 +6,10 @@
 #
 # One repository at a time, so a single failure never stops the run.
 set -u
+
+# Astro/Node aborts (SIGABRT, exit -6) on the largest books — bahar-al-anvar
+# has 13.6M words across 1545 chapters. Give the build a real heap.
+export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=8192}"
 export GH_CONFIG_DIR=/home/seyal/Eshia/.gh
 ORG=/home/seyal/Eshia
 ROOT=/home/seyal/Eshia-books
