@@ -79,9 +79,27 @@ def existing(repo: Path, lang: str) -> list[Path]:
         if not d.is_dir():
             continue
         for f in sorted(d.glob(f"*-{lang}*.{ext}")):
-            if f.name.startswith(f"{slug}-{lang}"):
-                hits.append(f)
+            if not f.name.startswith(f"{slug}-{lang}"):
+                continue
+            # never publish a truncated or non-PDF artifact: ConTeXt leaves a
+            # 4 KB stub behind when it aborts, and a broken download is worse
+            # than no download at all
+            if ext == "pdf" and not _looks_like_pdf(f):
+                print(f"       (skipping broken PDF {f.name}: "
+                      f"{f.stat().st_size} bytes)")
+                continue
+            hits.append(f)
     return hits
+
+
+def _looks_like_pdf(path: Path) -> bool:
+    try:
+        if path.stat().st_size < 100_000:
+            return False
+        with path.open("rb") as fh:
+            return fh.read(4) == b"%PDF"
+    except OSError:
+        return False
 
 
 def main() -> int:
