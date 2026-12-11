@@ -28,6 +28,7 @@ import argparse
 import os
 import shutil
 import subprocess
+import time
 import sys
 import zipfile
 from pathlib import Path
@@ -117,28 +118,48 @@ def make_zip(staging: Path, dest: Path) -> Path:
 
 
 def publish(repo: Path, slug: str, lang: str, zip_path: Path) -> None:
-    """The ZIP replaces the single-file assets (AGENTS.md rule 12)."""
+    """The ZIP replaces the single-file assets (AGENTS.md rule 12).
+
+    Retries inside: this network drops DNS and stalls large uploads
+    (HTTP 408), and a failed `release view` used to make us try `release
+    create` and die on 422 "tag_name already exists" — which is not a
+    failure at all, the release is simply already there.
+    """
     asset = f"{slug}-{lang}-volumes.zip"
     staged = zip_path.parent / asset
     if staged != zip_path:
         shutil.move(str(zip_path), staged)
 
-    if gh(["release", "view", TAG, "--repo", f"{ACCOUNT}/{slug}"],
-          check=False).returncode != 0:
-        gh(["release", "create", TAG, "--repo", f"{ACCOUNT}/{slug}",
-            "--title", "Latest exports",
-            "--notes",
-            "Derived builds regenerated from content/<lang>/book.json. "
-            "Large multi-volume works are split one file per volume. "
-            "Publication is not endorsement.", "--latest"])
-    # the single-file assets are what this replaces
-    for old in (f"{slug}-{lang}.epub", f"{slug}-{lang}.pdf"):
-        gh(["release", "delete-asset", TAG, f"{ACCOUNT}/{slug}", old, "--yes"],
-           check=False)
-    gh(["release", "upload", TAG, "--repo", f"{ACCOUNT}/{slug}",
-        str(staged), "--clobber"])
-    print(f"       published {asset} "
-          f"({staged.stat().st_size/1048576:.1f} MB)")
+    repo_arg = f"{ACCOUNT}/{slug}"
+    last = ""
+    for attempt in range(1, 7):
+        try:
+            if gh(["release", "view", TAG, "--repo", repo_arg],
+                  check=False).returncode != 0:
+                p = gh(["release", "create", TAG, "--repo", repo_arg,
+                        "--title", "Latest exports",
+                        "--notes",
+                        "Derived builds regenerated from "
+                        "content/<lang>/book.json. Large multi-volume works "
+                        "are split one file per volume. Publication is not "
+                        "endorsement.", "--latest"], check=False)
+                if p.returncode != 0 and "already exists" not in (
+                        (p.stderr or "") + (p.stdout or "")):
+                    raise RuntimeError((p.stderr or p.stdout).strip()[:200])
+            # the single-file assets are what this replaces
+            for dead in (f"{slug}-{lang}.epub", f"{slug}-{lang}.pdf"):
+                gh(["release", "delete-asset", TAG, repo_arg, dead, "--yes"],
+                   check=False)
+            gh(["release", "upload", TAG, "--repo", repo_arg,
+                str(staged), "--clobber"])
+            print(f"       published {asset} "
+                  f"({staged.stat().st_size/1048576:.1f} MB)")
+            return
+        except RuntimeError as exc:
+            last = str(exc)
+            print(f"       attempt {attempt}: {last[:110]}")
+            time.sleep(min(60, 10 * attempt))
+    raise RuntimeError(last)
 
 
 def process(repo: Path, dry: bool, no_upload: bool) -> str:
@@ -150,6 +171,14 @@ def process(repo: Path, dry: bool, no_upload: bool) -> str:
     ok, why = in_scope(repo, lang, book)
     if not ok:
         return f"  skip {repo.name}: {why}"
+
+    # resumable: a restart must not rebuild 111 volumes from scratch
+    if gh(["release", "view", TAG, "--repo", f"{ACCOUNT}/{slug}",
+           "--json", "assets", "--jq",
+           f"[.assets[].name] | any(contains(\"{slug}-{lang}-volumes.zip\"))"],
+          check=False).stdout.strip() == "true":
+        print(f"  skip {repo.name}: volumes.zip already published")
+        return ""
 
     vols = volumes_of(book)
     print(f"  {repo.name}: {why}")

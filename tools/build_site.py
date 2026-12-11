@@ -225,6 +225,19 @@ def write_site_meta(repo: Path, site: Path, langs: list[str]) -> dict:
         meta["description"] = (f"{meta['title']} — {meta['author']}. "
                                "Free-licence reference edition; publication "
                                "is not endorsement.")
+    # Which export form this book ships. A multi-volume work is published as
+    # a ZIP holding one file per volume (tools/build_volumes.py) instead of a
+    # single oversized file, so the webbook must offer the ZIP rather than
+    # two buttons that would 404.
+    meta["exports"] = "single"
+    try:
+        from build_volumes import in_scope as _in_scope
+        if _in_scope(repo, meta["source_language"],
+                     bookio.load_book(repo, meta["source_language"]))[0]:
+            meta["exports"] = "volumes"
+    except Exception:                                  # noqa: BLE001
+        meta["exports"] = "single"
+
     out = site / "src" / "data"
     out.mkdir(parents=True, exist_ok=True)
     (out / "_meta.json").write_text(
