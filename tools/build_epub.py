@@ -150,11 +150,14 @@ def notes_section(notes: list[tuple[str, str]]) -> str:
             f'<h2>Notes</h2><ol class="notes">{items}</ol></section>')
 
 
-def build(repo: Path, lang: str, version: str) -> Path:
-    try:
-        book = bookio.load_book(repo, lang)
-    except bookio.BookError as exc:
-        raise SystemExit(f"{exc} — run extract_epub.py first")
+def build(repo: Path, lang: str, version: str, book: dict | None = None) -> Path:
+    """Build the EPUB. `book` overrides the loaded text — used to build one
+    volume of a multi-volume work at a time (tools/build_volumes.py)."""
+    if book is None:
+        try:
+            book = bookio.load_book(repo, lang)
+        except bookio.BookError as exc:
+            raise SystemExit(f"{exc} — run extract_epub.py first")
 
     slug = book.get("slug") or repo.name
     rtl = book.get("direction") == "rtl"

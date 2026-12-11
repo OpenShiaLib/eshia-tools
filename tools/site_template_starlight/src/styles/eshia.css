@@ -2,7 +2,14 @@
    Text lives in content/<lang>/book.json; nothing here changes wording. */
 
 /* ---- Arabic/Persian prose ------------------------------------------- */
-html[lang='ar'] .sl-markdown-content,
+/* Arabic: Noto Naskh Arabic first — a clear naskh that stays legible at
+   print sizes. Amiri's naskh is elegant but too thin to read comfortably,
+   which is what made the Arabic pages hard to read.
+   Persian keeps its existing stack (Vazirmatn is reached for پ چ ژ گ,
+   which neither Arabic face carries) — unchanged on purpose. */
+html[lang='ar'] .sl-markdown-content {
+  font-family: 'Noto Naskh Arabic', 'Amiri', serif;
+}
 html[lang='fa'] .sl-markdown-content,
 html[lang='ur'] .sl-markdown-content {
   font-family: 'Amiri', 'Noto Naskh Arabic', 'Vazirmatn', serif;

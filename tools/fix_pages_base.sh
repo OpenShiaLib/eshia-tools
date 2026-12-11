@@ -10,12 +10,19 @@ ROOT=/home/seyal/Eshia-books
 export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=4096}"
 
 # sites big enough to OOM this box if built alongside ConTeXt
-HEAVY="bahar-al-anvar al-kafi al-ghadir hayat-al-qulub tafsir-ahl-al-bayt tahdhib-al-ahkam mustadrik-al-wasail abaqat-al-anvar khatimat-al-mustadrik masar-al-shia"
+# set ONLY to a whitelist to run just those repositories
+ONLY="${ONLY:-}"
+HEAVY="${HEAVY:-bahar-al-anvar al-kafi al-ghadir hayat-al-qulub tafsir-ahl-al-bayt tahdhib-al-ahkam mustadrik-al-wasail abaqat-al-anvar khatimat-al-mustadrik masar-al-shia}"
+if [ -n "$ONLY" ]; then HEAVY=""; fi
 
 ok=0; skip=0; fail=""; failed_list=""
 for d in "$ROOT"/*/; do
   r="$(basename "$d")"
-  case " $HEAVY " in *" $r "*) skip=$((skip+1)); continue;; esac
+  if [ -n "$ONLY" ]; then
+    case " $ONLY " in *" $r "*) ;; *) skip=$((skip+1)); continue;; esac
+  else
+    case " $HEAVY " in *" $r "*) skip=$((skip+1)); continue;; esac
+  fi
   R="$ROOT/$r"
   [ -f "$R/book.yml" ] || continue
 

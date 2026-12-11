@@ -308,20 +308,27 @@ LANG_NAMES = {
 # ------------------------------------------------------------------ build
 
 def build(repo: Path, lang: str, *, paper: str = "A4",
-          sample: int | None = None, keep_tex: bool = True) -> Path:
+          sample: int | None = None, keep_tex: bool = True,
+          book: dict | None = None) -> Path:
+    """Build the print PDF. `book` overrides the loaded text — used to build
+    one volume of a multi-volume work at a time (tools/build_volumes.py)."""
     global _IMG_LANG
-    try:
-        book = bookio.load_book(repo, lang)
-    except bookio.BookError as exc:
-        raise SystemExit(f"{exc} — run extract/translate first")
+    if book is None:
+        try:
+            book = bookio.load_book(repo, lang)
+        except bookio.BookError as exc:
+            raise SystemExit(f"{exc} — run extract/translate first")
     _IMG_LANG = book.get("source_language") or "ar"
 
     rtl = book.get("direction") == "rtl" or lang in RTL_LANGS
     align = "r2l" if rtl else "l2r"
 
     primary, fallback = FONT_BY_LANG.get(lang, FONT_BY_LANG["en"])
-    bold = "Amiri-Bold.ttf" if primary == "Amiri-Regular.ttf" else primary
-    # bundled fonts may lack a bold face; ConTeXt will fake it if needed
+    # Noto Naskh Arabic ships only as a variable font: pointing SerifBold at
+    # the same file made every heading render Regular (pdffonts showed one
+    # face). fonts.py instantiates a static 700 for it.
+    from fonts import FONT_BY_REG
+    bold = FONT_BY_REG.get(primary, primary)
     if not (repo / "pdf" / "fonts" / bold).exists():
         bold = primary
 

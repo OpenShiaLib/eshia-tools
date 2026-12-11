@@ -33,9 +33,58 @@ GOOGLE_FONTS = {
 }
 RAW = "https://github.com/google/fonts/raw/main/"
 
+# Regular -> Bold. Noto Naskh Arabic ships only as a variable font, and
+# pointing SerifBold at the same file made every heading render Regular —
+# pdffonts showed a single face. Instantiate a static 700 once, locally.
+FONT_BY_REG = {
+    "NotoNaskhArabic.ttf": "NotoNaskhArabic-Bold.ttf",
+    "Amiri-Regular.ttf": "Amiri-Bold.ttf",
+    "Vazirmatn.ttf": "Vazirmatn.ttf",
+    "NotoSerif.ttf": "NotoSerif.ttf",
+}
+GENERATED = {"NotoNaskhArabic-Bold.ttf": ("NotoNaskhArabic.ttf", 700)}
+
+
+def _instantiate_bold() -> None:
+    """Pin the wght axis at 700 and write a static Bold face."""
+    from fontTools.ttLib import TTFont
+    from fontTools.varLib.instancer import instantiateVariableFont
+    for local, (src_name, wght) in GENERATED.items():
+        dst = CANON / local
+        src = CANON / src_name
+        if dst.exists() and dst.stat().st_size > 10000:
+            continue
+        if not src.exists():
+            print(f"[fonts] cannot build {local}: {src_name} missing")
+            continue
+        try:
+            font = TTFont(str(src))
+            if "fvar" not in font:
+                continue
+            instantiateVariableFont(font, {"wght": wght}, inplace=True)
+            # instancer keeps the old name table, so the PDF would report two
+            # faces both called "Regular" and any viewer would list them as
+            # duplicates. Rename it to what it now is.
+            fam = Path(local).stem.rsplit("-", 1)[0]
+            pretty = " ".join(w for w in fam.replace("NotoNaskh", "Noto Naskh")
+                              .split("Noto Naskh Arabic")[:1]) or fam
+            nm = font["name"]
+            for nid, val in ((2, "Bold"), (4, f"{pretty} Bold"),
+                             (6, f"{fam}-Bold"),
+                             (17, "Bold")):
+                nm.setName(val, nid, 3, 1, 0x409)
+                nm.setName(val, nid, 1, 0, 0)
+            font.save(str(dst))
+            print(f"[fonts] generated {local} (wght={wght})")
+        except Exception as exc:                      # noqa: BLE001
+            print(f"[fonts]   failed to build {local}: {exc}")
+
 # languages -> (primary font, fallback font)
 FONT_BY_LANG = {
-    "ar": ("Amiri-Regular.ttf", "NotoSerif.ttf"),
+    # Noto Naskh Arabic: a clear, high-legibility naskh — Amiri's naskh is
+    # beautiful but thin and hard to read at print sizes, which is what made
+    # the Arabic PDFs hard to read. Persian keeps Vazirmatn.
+    "ar": ("NotoNaskhArabic.ttf", "NotoSerif.ttf"),
     "fa": ("Vazirmatn.ttf", "Amiri-Regular.ttf"),
     "en": ("NotoSerif.ttf", "Amiri-Regular.ttf"),
     "fr": ("NotoSerif.ttf", "Amiri-Regular.ttf"),
@@ -64,6 +113,7 @@ def ensure_canonical() -> Path:
                 print(f"[fonts]   failed (too small): {url}")
         except Exception as exc:  # noqa: BLE001
             print(f"[fonts]   error: {exc}")
+    _instantiate_bold()
     return CANON
 
 
@@ -72,7 +122,7 @@ def provision(repo: Path) -> Path:
     ensure_canonical()
     dest = repo / "pdf" / "fonts"
     dest.mkdir(parents=True, exist_ok=True)
-    for local in GOOGLE_FONTS:
+    for local in list(GOOGLE_FONTS) + list(GENERATED):
         src = CANON / local
         target = dest / local
         if src.exists() and (not target.exists()

@@ -1,0 +1,9 @@
+/* Placeholder so the template stands alone. build_site.py overwrites this
+   with base-aware @font-face rules once it knows the repository slug —
+   a root-relative /fonts/... would 404 on a GitHub Pages project site. */
+@font-face {
+  font-family: 'Noto Naskh Arabic';
+  src: url('../../public/fonts/NotoNaskhArabic.ttf') format('truetype');
+  font-weight: 100 900;
+  font-display: swap;
+}
