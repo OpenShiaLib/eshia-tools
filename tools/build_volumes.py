@@ -146,10 +146,14 @@ def publish(repo: Path, slug: str, lang: str, zip_path: Path) -> None:
                 if p.returncode != 0 and "already exists" not in (
                         (p.stderr or "") + (p.stdout or "")):
                     raise RuntimeError((p.stderr or p.stdout).strip()[:200])
-            # the single-file assets are what this replaces
+            # the single-file assets are what this replaces. --repo is a
+            # FLAG: `delete-asset` takes exactly <tag> <asset-name>, so the
+            # old positional owner/name made gh fail on arity — silently,
+            # because of check=False — and every oversized single file
+            # stayed on the release forever.
             for dead in (f"{slug}-{lang}.epub", f"{slug}-{lang}.pdf"):
-                gh(["release", "delete-asset", TAG, repo_arg, dead, "--yes"],
-                   check=False)
+                gh(["release", "delete-asset", TAG, dead,
+                    "--repo", repo_arg, "--yes"], check=False)
             gh(["release", "upload", TAG, "--repo", repo_arg,
                 str(staged), "--clobber"])
             print(f"       published {asset} "
