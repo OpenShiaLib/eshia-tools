@@ -40,8 +40,12 @@ CONTAINER_TAGS = {
     "figcaption", "form", "fieldset", "font", "span", "big", "small", "a",
 }
 
-PAGE_RE = re.compile(r"^\s*[صصف]\s*[:：]\s*(\d+)\s*$")
-PAGE_PREFIX_RE = re.compile(r"^\s*[صصف]\s*[:：]\s*(\d+)\s*[\.،,]?\s*")
+# Print page furniture. The colon is OPTIONAL: most editions write the
+# marker as "ص 42" (space) rather than "ص: 42", and requiring the colon made
+# 520 of 558 markers fall through to the paragraph path — they landed in the
+# body as one-line "paragraphs" and shredded the reading flow.
+PAGE_RE = re.compile(r"^\s*[صصف]\s*[:：]?\s*(\d+)\s*$")
+PAGE_PREFIX_RE = re.compile(r"^\s*[صصف]\s*[:：]?\s*(\d+)\s*[\.،,]?\s*")
 IMG_PLACEHOLDER_RE = re.compile(r"^\s*\[?\s*(تصویر[^\]]*?)\s*\]?\s*$")
 HADITH_NUM_RE = re.compile(r"^\s*(\d{1,4})\s*[-–—]\s+")
 NOTE_LINK_CLASS = "contentnotelink"
@@ -229,6 +233,22 @@ class BlockBuilder:
             return
         # layout crumbs: a lone dash, a stray bracket, page furniture
         if len(t) < 3 and not any(ch.isalnum() for ch in t):
+            return
+        # Page furniture reaches us as a *stranded text node*, not as a <p>:
+        #   <div class="page" id="calibre_pb_0"></div>ص:2<p .../>
+        # so it never went through _emit_para and the PAGE_RE check never
+        # ran. Without this it lands in the body as a one-line "paragraph"
+        # and shreds the reading flow (557 of them in nahj-al-balagha).
+        m = PAGE_RE.match(t)
+        if m:
+            self.out.append({"type": "page", "n": int(m.group(1))})
+            return
+        mp = PAGE_PREFIX_RE.match(t)
+        if mp:
+            self.out.append({"type": "page", "n": int(mp.group(1))})
+            rest = t[mp.end():].strip()
+            if rest:
+                self.out.append({"type": "p", "text": rest})
             return
         self.out.append({"type": "p", "text": t})
 

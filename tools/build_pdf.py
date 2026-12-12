@@ -164,7 +164,12 @@ def render_image(blk: dict, repo: Path) -> str:
     src = repo / "content" / _IMG_LANG / media
     if not src.exists():
         return f"% missing image: {media}"
-    return f"\\externalfigure[{esc(media)}][width=0.8\\textwidth]"
+    # ConTeXt runs with cwd = <repo>/pdf, so a bare "media/x.png" resolves to
+    # <repo>/pdf/media/x.png, which does not exist — the figure then comes out
+    # as a grey box printed with the file's own metadata. Emit the path
+    # relative to that cwd instead.
+    rel = os.path.relpath(src, repo / "pdf").replace(os.sep, "/")
+    return f"\\externalfigure[{esc(rel)}][width=0.8\\textwidth]"
 
 
 _IMG_LANG = "ar"   # set by build()

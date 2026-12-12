@@ -98,7 +98,13 @@ def render_blocks(blocks: list[dict], notes: list[tuple[str, str]]) -> str:
             continue
         elif t == "image":
             alt = b.get("alt") or ""
-            out.append(f"<p><em>[{esc_text(alt)}]</em></p>")
+            media = b.get("media")
+            if media:
+                # the file itself ships in the archive (see images[] below)
+                out.append(f'<p><img src="images/{Path(media).name}" '
+                           f'alt="{esc_text(alt)}"/></p>')
+            else:
+                out.append(f"<p><em>[{esc_text(alt)}]</em></p>")
         elif t == "p":
             body = paragraph_html(b, notes)
             if body:
@@ -234,6 +240,22 @@ def build(repo: Path, lang: str, version: str, book: dict | None = None) -> Path
                         f'media-type="application/xhtml+xml"/>')
         spine.append(f'<itemref idref="{cid}"/>')
 
+    # Images the text references ship as real files. Without this the
+    # frontispiece and the closing figure degraded to an [alt] placeholder
+    # and the reader never saw them.
+    images: dict[str, str] = {}
+    for ch in book["chapters"]:
+        for b in ch.get("blocks") or []:
+            if b.get("type") == "image" and b.get("media"):
+                images.setdefault(str(b["media"]), Path(str(b["media"])).name)
+    for media, name in images.items():
+        ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+        mime = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
+                "gif": "image/gif", "svg": "image/svg+xml"}.get(
+                    ext, "image/octet-stream")
+        manifest.append(f'<item id="img-{Path(name).stem}" '
+                        f'href="images/{name}" media-type="{mime}"/>')
+
     opf = f"""<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="pub-id" xml:lang="{lang}">
   <metadata xmlns:dc="{DC}">
@@ -301,6 +323,11 @@ def build(repo: Path, lang: str, version: str, book: dict | None = None) -> Path
         for cid, _t, xhtml in chapters_doc:
             z.writestr(f"OEBPS/{cid}.xhtml", xhtml,
                        compress_type=zipfile.ZIP_DEFLATED)
+        for media, name in images.items():
+            src = repo / "content" / lang / media
+            if src.exists():
+                z.write(str(src), f"OEBPS/images/{name}",
+                        compress_type=zipfile.ZIP_DEFLATED)
 
     size = out_path.stat().st_size
     print(f"[epub] {out_path.name}  ({len(chapters_doc)} chapters, "

@@ -55,8 +55,13 @@ def source_chars(repo: Path) -> tuple[int, int, list[tuple[int, str]]]:
     into `page` blocks so citations stay anchored to the source edition.
     They are stripped from the source side before comparing, otherwise every
     page marker would look like lost content (460 x ~7 chars in al-tawhid).
+    The colon is optional here for the same reason it is optional in the
+    extractor's PAGE_RE: most editions write `ص 42`, and requiring the colon
+    made those markers count as source text that the (correctly) converted
+    `page` blocks then "lost" — 520 markers, 2,696 characters, in
+    nahj-al-balagha alone.
     """
-    PAGE_MARK = re.compile(r"[صصف]\s*[:：]\s*\d+\s*")
+    PAGE_MARK = re.compile(r"[صصف]\s*[:：]?\s*\d+\s*")
     epubs = sorted((repo / "source").glob("*.epub"))
     if not epubs:
         return 0, 0, []
@@ -102,7 +107,11 @@ def run_qa(repo: Path, lang: str) -> dict:
 
     # --- B1: extraction must not lose the source text -------------------
     src_n, out_n, worst = source_chars(repo)
-    loss_pct = round(100.0 * (src_n - out_n) / src_n, 3) if src_n else 0.0
+    # negative means the extractor emitted slightly more characters than the
+    # stripped source (headings echoed, whitespace re-joined) — that is not
+    # a loss, so it must not read as one in the report
+    loss_pct = (round(max(0.0, 100.0 * (src_n - out_n) / src_n), 3)
+                if src_n else 0.0)
     if src_n:
         if loss_pct > LOSS_BLOCK_PCT:
             blocking.append(

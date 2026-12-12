@@ -43,6 +43,11 @@ dist/
 .astro/
 .cache/
 *.log
+# …but the clarification ledger is the audit trail for every edit made to
+# the text (skills/text-clarification): before → after for each rule, plus
+# every pair deliberately left alone as a suspect. It has to travel with
+# the text it describes, so it is the one log that is committed.
+!content/*/clarify.log
 *.tuc
 *.synctex.gz
 
