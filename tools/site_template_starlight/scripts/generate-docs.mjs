@@ -193,7 +193,8 @@ function mdInline(s) {
 let noteSeq = 0;
 const nextNoteId = () => `f${++noteSeq}`;
 
-function renderChapter(ch, index) {
+function renderChapter(ch, index, lang) {
+  const t = ui(lang);
   const lines = [];
   const notes = [];   // {uid, text}
   noteSeq = 0;
@@ -244,7 +245,16 @@ function renderChapter(ch, index) {
         break;
       }
       case 'image': {
-        lines.push(`*[${md(b.alt || 'image')}]*`);
+        // The figure is copied to public/media/ by build_site.py. A chapter
+        // page sits at /<base>/<lang>/<chapter>/, so two levels up reaches
+        // the site root — which keeps the path correct under the /<repo>/
+        // base that a GitHub Pages project site needs.
+        if (b.media) {
+          const name = String(b.media).split('/').pop();
+          lines.push(`<img src="../../media/${name}" alt="${esc(b.alt || '')}" class="eshia-figure" />`);
+        } else {
+          lines.push(`*[${md(b.alt || 'image')}]*`);
+        }
         lines.push('');
         break;
       }
@@ -273,9 +283,24 @@ function renderChapter(ch, index) {
     }
   }
 
-  // footnote definitions — one per note, at the end of the chapter
-  if (notes.length) {
-    for (const n of notes) lines.push(`[^${n.uid}]: ${md(n.text || '')}`);
+  // A Markdown footnote definition with no reference in the body is dropped
+  // by remark. This edition set its references in the margin and printed no
+  // in-text marker, so almost every note would vanish — show those as a
+  // visible note block instead, exactly like the heading notes above. Notes
+  // that DO carry a marker stay real Markdown footnotes.
+  const bodySoFar = lines.join('\n');
+  const stray = notes.filter((n) => !bodySoFar.includes(`[^${n.uid}]`));
+  const linked = notes.filter((n) => bodySoFar.includes(`[^${n.uid}]`));
+
+  if (stray.length) {
+    lines.push('<div class="eshia-heading-notes">');
+    lines.push(`<p class="eshia-notes-label">${md(t.notes(stray.length))}</p>`);
+    for (const n of stray) lines.push(`<p>${md(n.text || '')}</p>`);
+    lines.push('</div>');
+    lines.push('');
+  }
+  if (linked.length) {
+    for (const n of linked) lines.push(`[^${n.uid}]: ${md(n.text || '')}`);
     lines.push('');
   }
 
@@ -562,7 +587,7 @@ for (const { lang, translated } of langs) {
 
   my.chapters.forEach((ch, i) => {
     const slug = `${String(i + 1).padStart(3, '0')}-${ch.id}`;
-    writeFileSync(join(dir, `${slug}.md`), renderChapter(ch, i), 'utf8');
+    writeFileSync(join(dir, `${slug}.md`), renderChapter(ch, i, lang), 'utf8');
   });
 
   console.log(`[generate-docs] ${lang}: ${my.chapters.length} chapters -> ${dir}`);

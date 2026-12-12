@@ -201,6 +201,28 @@ FONT_FACE = {
 }
 
 
+def write_media(repo: Path, site: Path, langs: list[str]) -> int:
+    """Copy the extracted images into public/media — for EVERY engine.
+
+    inject() does this too, but only for the custom engine, so Starlight
+    books with figures shipped a bracketed [alt] placeholder in the webbook
+    while the PDF printed the real image. Same class of bug as the missing
+    @font-face.
+    """
+    total = 0
+    dst = site / "public" / "media"
+    for lang in langs:
+        src = repo / "content" / lang / "media"
+        if not src.is_dir():
+            continue
+        dst.mkdir(parents=True, exist_ok=True)
+        for f in sorted(src.iterdir()):
+            if f.is_file():
+                shutil.copy2(f, dst / f.name)
+                total += 1
+    return total
+
+
 def write_site_meta(repo: Path, site: Path, langs: list[str]) -> dict:
     """Write src/data/_meta.json from book.yml for Starlight's SEO."""
     import re
@@ -361,6 +383,12 @@ def build(repo: Path, *, serve: bool = False, skip_install: bool = False,
     # the OFL fonts and declare them with an absolute, base-aware URL: a
     # root-relative /fonts/... would 404 on a GitHub Pages project site.
     write_fonts(site, meta)
+
+    # Images: same reasoning as the fonts above — inject() never runs for
+    # Starlight, so the figures would exist in content/ and nowhere else.
+    n_media = write_media(repo, site, langs)
+    if n_media:
+        print(f"[site] media: {n_media} image(s) -> public/media/")
 
     if engine == "starlight":
         # generate-docs.mjs reads content/<lang>/book.json straight from the

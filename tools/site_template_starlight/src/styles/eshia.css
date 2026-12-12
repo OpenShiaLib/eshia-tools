@@ -79,3 +79,20 @@ html[dir='rtl'] .sl-markdown-content a {
   margin-block: -.5rem 1.5rem;
 }
 .eshia-heading-notes p { margin: .15rem 0; }
+
+/* the label above a chapter's note block — the reference apparatus of the
+   source edition, shown because it was printed in the margin and has no
+   in-text marker to link from */
+.eshia-notes-label {
+  font-weight: 600;
+  color: var(--sl-color-gray-1);
+}
+
+/* a figure taken from content/<lang>/media/ (build_site.write_media) */
+.eshia-figure {
+  display: block;
+  max-width: min(100%, 26rem);
+  height: auto;
+  margin-inline: auto;
+  margin-block: 1.5rem;
+}
