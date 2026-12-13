@@ -61,7 +61,18 @@ def source_chars(repo: Path) -> tuple[int, int, list[tuple[int, str]]]:
     `page` blocks then "lost" — 520 markers, 2,696 characters, in
     nahj-al-balagha alone.
     """
-    PAGE_MARK = re.compile(r"[صصف]\s*[:：]?\s*\d+\s*")
+    # Mirrors extract_epub.split_page_furniture. Must be at least as broad
+    # as the extractor, never narrower: anything the extractor turns into a
+    # `page` block has to disappear from the source side too, or the
+    # character-loss check reports a loss that never happened. Over-stripping
+    # is harmless (it can only make the source smaller, and loss% is clamped
+    # at zero); under-stripping trips Blocking.
+    PAGE_MARK = re.compile(
+        r"[\[\(\{]?\s*(?:پایان\s+)?(?:صفحه|ص)\s*[:：]?\s*"
+        r"\d{1,6}\s*[\]\)\}]?\s*[\.،,]?\s*")
+    # …and the converter's `اشاره` / `اشارة` lead-in placeholders, which the
+    # extractor no longer emits as headings.
+    DUMMY_HEADING = re.compile(r"(?<!\S)(?:اشاره|اشارة)(?!\S)")
     epubs = sorted((repo / "source").glob("*.epub"))
     if not epubs:
         return 0, 0, []
@@ -83,7 +94,9 @@ def source_chars(repo: Path) -> tuple[int, int, list[tuple[int, str]]]:
                 body = doc.find(".//body")
                 if body is None:
                     body = doc
-                src = norm(PAGE_MARK.sub(" ", body.text_content()))
+                src = body.text_content()
+                src = DUMMY_HEADING.sub(" ", src)
+                src = norm(PAGE_MARK.sub(" ", src))
                 bb = BlockBuilder()
                 bb.emit_from(body, lambda _a: None)
                 out = norm(" ".join(b.get("text", "") for b in bb.out))

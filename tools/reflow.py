@@ -47,36 +47,55 @@ NEW_UNIT = re.compile(
     r"^\s*(باب|فصل|کتاب|قال|فلما|فَلَمّا|روى|روي|نَقَل|اَخْبَرَ|\d+\s*[-–])")
 # …وَ في رِوَائَةٍ أُخْرى / رِوَايَةٌ أُخْرى — a fresh report, not a continuation
 VARIANT = re.compile(r"ر[وو]ای|روایة|أُخرَی\s+أَن|اخرى\s+أن")
-MAX_JOIN = 1200
+# A classical paragraph runs to thousands of characters; the old 1200
+# ceiling left every long sentence cut in half by a print-page break.
+# build_pdf.split_long_paragraph already re-splits long paragraphs at
+# sentence boundaries, so a large ceiling costs nothing downstream.
+MAX_JOIN = 20000
 
 
-def plan(book: dict) -> tuple[list[tuple[int, int, int]], list[dict]]:
-    """Return ([(chapter_index, A_index, B_index)], suspects)."""
-    chs = book["chapters"]
-    merges: list[tuple[int, int, int]] = []
-    suspects: list[dict] = []
-    for i in range(1, len(chs)):
-        prev = chs[i - 1].get("blocks") or []
-        ps = [j for j, x in enumerate(prev) if x.get("type") == "p"]
-        if not ps:
-            continue
-        aj = ps[-1]
-        # only page/hr may follow A inside its own chapter
-        if any(prev[j].get("type") not in ("page", "hr")
-               for j in range(aj + 1, len(prev))):
-            continue
-        A = prev[aj]
+def plan(book: dict):
+    """Walk the whole book as one stream and find rejoinable pairs.
 
-        cur = chs[i].get("blocks") or []
-        k = 0
-        while k < len(cur) and cur[k].get("type") in ("page", "hr"):
+    Returns (merges, suspects). A merge is (chapter, a_index, b_index,
+    pages) where `pages` are the print-page numbers that sat between the two
+    halves — they are recorded on the merged paragraph so a citation still
+    resolves (AGENTS.md rule 8: the page markers themselves are data and are
+    never deleted).
+    """
+    flat = []                       # (chapter, block index)
+    for ci, ch in enumerate(book["chapters"]):
+        for bi, _blk in enumerate(ch.get("blocks") or []):
+            flat.append((ci, bi))
+
+    merges, suspects = [], []
+    k = 0
+    while k < len(flat):
+        ci, bi = flat[k]
+        blk = book["chapters"][ci]["blocks"][bi]
+        if blk.get("type") != "p":
             k += 1
-        if k >= len(cur) or cur[k].get("type") != "p":
             continue
-        B = cur[k]
+        # only page/hr may separate the two halves
+        m, pages = k + 1, []
+        while m < len(flat):
+            cj, bj = flat[m]
+            t = book["chapters"][cj]["blocks"][bj].get("type")
+            if t not in ("page", "hr"):
+                break
+            if t == "page":
+                pages.append(book["chapters"][cj]["blocks"][bj].get("n"))
+            m += 1
+        if m >= len(flat):
+            break
+        cj, bj = flat[m]
+        nxt = book["chapters"][cj]["blocks"][bj]
+        if nxt.get("type") != "p":
+            k = m
+            continue
 
-        a = str(A.get("text", "")).strip()
-        b = str(B.get("text", "")).strip()
+        a = str(blk.get("text", "")).strip()
+        b = str(nxt.get("text", "")).strip()
         why = None
         if SENT_END.search(a):
             why = "A ends a sentence"
@@ -87,22 +106,31 @@ def plan(book: dict) -> tuple[list[tuple[int, int, int]], list[dict]]:
         elif len(a) + len(b) > MAX_JOIN:
             why = f"join {len(a) + len(b)} > {MAX_JOIN}"
         if why:
-            suspects.append({"chapter": i, "why": why,
+            suspects.append({"chapter": ci, "why": why,
                              "a_tail": a[-50:], "b_head": b[:50]})
+            k = m
             continue
-        merges.append((i, aj, k))
+        merges.append((ci, bi, bj, pages))
+        k = m                      # chains: the merged pair may absorb the next
     return merges, suspects
 
 
-def apply(book: dict, merges: list[tuple[int, int, int]]) -> int:
-    # highest chapter index first so earlier indices stay valid
-    for i, aj, k in sorted(merges, key=lambda t: -t[0]):
-        A = book["chapters"][i - 1]["blocks"][aj]
-        B = book["chapters"][i]["blocks"][k]
-        A["text"] = f"{str(A.get('text', '')).rstrip()} {str(B.get('text', '')).lstrip()}"
-        # B is about to be deleted: its apparatus and numbering must come
-        # with it. Losing them silently was a real bug — 24 of the 202 notes
-        # in nahj-al-balagha vanished on the first run.
+def apply(book: dict, merges) -> int:
+    """Join each pair, carrying footnotes, numbering and page numbers over.
+
+    Applied back-to-front so that a chain A(page)B(page)C folds correctly:
+    C is absorbed into B first, then B — now carrying C — into A. Deleting
+    B takes its footnotes with it unless they are moved first, which is
+    exactly the bug that cost 24 notes on the first run.
+    """
+    done = 0
+    for ci, ai, bi, pages in sorted(merges, key=lambda t: (-t[0], -t[1], -t[2])):
+        blocks = book["chapters"][ci]["blocks"]
+        A, B = blocks[ai], blocks[bi]
+        if blocks[bi] is not A and B.get("type") != "p":
+            continue
+        A["text"] = (f"{str(A.get('text', '')).rstrip()} "
+                     f"{str(B.get('text', '')).lstrip()}").strip()
         if B.get("footnotes"):
             fns = A.setdefault("footnotes", [])
             base = len(fns)
@@ -112,8 +140,18 @@ def apply(book: dict, merges: list[tuple[int, int, int]]) -> int:
                 fns.append(carried)
         if B.get("n") and not A.get("n"):
             A["n"] = B["n"]
-        del book["chapters"][i]["blocks"][k]
-    return len(merges)
+        if pages:
+            # the print pages this paragraph now spans — kept as data so a
+            # citation to the source edition still resolves after the join
+            seen = list(A.get("pages") or [])
+            for n in pages:
+                if n is not None and n not in seen:
+                    seen.append(n)
+            if seen:
+                A["pages"] = seen
+        del blocks[bi]
+        done += 1
+    return done
 
 
 def main() -> int:
@@ -141,21 +179,23 @@ def main() -> int:
 
     if a.dry_run:
         print("\n  sample merges:")
-        for i, aj, k in merges[:5]:
-            A = book["chapters"][i - 1]["blocks"][aj]
-            B = book["chapters"][i]["blocks"][k]
-            print(f"    ch{i}: …{str(A.get('text',''))[-45:]!r}")
-            print(f"         + {str(B.get('text',''))[:45]!r}")
+        for ci, ai, bi, pages in merges[:5]:
+            A = book["chapters"][ci]["blocks"][ai]
+            B = book["chapters"][ci]["blocks"][bi]
+            tag = f" pages={pages}" if pages else ""
+            print(f"    ch{ci}{tag}: …{str(A.get('text',''))[-45:]!r}")
+            print(f"              + {str(B.get('text',''))[:45]!r}")
         return 0
 
     # record the ledger BEFORE the merge shifts any index
     entries = []
-    for i, aj, k in merges:
-        A = book["chapters"][i - 1]["blocks"][aj]
-        B = book["chapters"][i]["blocks"][k]
+    for ci, ai, bi, pages in merges:
+        A = book["chapters"][ci]["blocks"][ai]
+        B = book["chapters"][ci]["blocks"][bi]
+        tag = f", pages {pages}" if pages else ""
         entries.append(
-            f"ch{i}: {len(str(A.get('text','')))} + "
-            f"{len(str(B.get('text','')))} chars -> one paragraph")
+            f"ch{ci}: {len(str(A.get('text','')))} + "
+            f"{len(str(B.get('text','')))} chars -> one paragraph{tag}")
 
     n = apply(book, merges)
     bookio.save_book(repo, lang, book)
