@@ -201,8 +201,12 @@ def render_block(blk: dict, repo: Path, notes: list | None = None) -> str:
         # typo-mar.lmt -> typo-lin.lmt 'calculatedelta', which dies with
         # `__index chain too long; possible loop` on the long books (verified:
         # khatimat-al-mustadrik fails with \inmargin and builds without it).
-        # Inline keeps the number and drops the failure.
-        return f"{{\\tfx {int(blk['n'])}}}"
+        #
+        # Emitted as its own paragraph: a bare `{\tfx 50}` with no blank line
+        # after it merges into the paragraph that follows, so the number was
+        # typeset *inside* the sentence with justification stretching the
+        # space around it. Brackets mark it as a reference, not as a word.
+        return f"\n{{\\tfx [{int(blk['n'])}]}}\n\n"
     if t == "h":
         txt = blk.get("text", "").strip()
         if not txt:
