@@ -99,11 +99,30 @@ def process(repo: pathlib.Path) -> tuple[bool, str]:
         sh(["git", "-C", str(repo), "checkout", "--", "content/"])
         return False, "QA blocking — content rolled back\n" + out
 
-    for tool, extra in (("build_pdf.py", []), ("build_epub.py", [])):
-        ok, out = run_tool(tool, ["--repo", str(repo), *extra])
+    # A single-file PDF stops being the deliverable above a certain size:
+    # these books ship as a ZIP of per-volume files (AGENTS.md rule 12), and
+    # typesetting bahar-al-anvar's 86M characters in one pass costs hours
+    # and yields a half-gigabyte file nobody opens. The text, the EPUB and
+    # the webbook still get fixed; the volume build is a separate pass with
+    # --no-upload.
+    content_mb = sum(f.stat().st_size for f in (repo / "content").rglob("*")
+                     if f.is_file()) / 1048576
+    if content_mb > 200:
+        steps.append(f"[build_pdf] skipped: {content_mb:.0f} MB of content — "
+                     "too large for one typeset pass; this book ships as a "
+                     "volume ZIP (tools/build_volumes.py --no-upload)")
+        print(f"    (single-file PDF skipped: {content_mb:.0f} MB content)",
+              flush=True)
+    else:
+        ok, out = run_tool("build_pdf.py", ["--repo", str(repo)])
         steps.append(out)
         if not ok:
-            return False, f"{tool} failed\n" + out
+            return False, "build_pdf failed\n" + out
+
+    ok, out = run_tool("build_epub.py", ["--repo", str(repo)])
+    steps.append(out)
+    if not ok:
+        return False, "build_epub failed\n" + out
 
     return True, "\n\n".join(steps)
 

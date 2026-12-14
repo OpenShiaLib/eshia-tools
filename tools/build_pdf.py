@@ -583,13 +583,23 @@ def build(repo: Path, lang: str, *, paper: str = "A4",
     env = dict(os.environ)
     env["PATH"] = env.get("PATH", "") + os.pathsep + CONTEXT_BIN
     env["OSFONTDIR"] = str((repo / "pdf" / "fonts").resolve())
+    # Scale the compile budget with the size of the book. A flat hour was
+    # enough for anything up to ~60 MB of content and killed the giants:
+    # bahar-al-anvar (86M characters, a 179 MB .ctx) ran for 3600s and left
+    # a truncated PDF behind. 60s per MB, floored at the old hour and capped
+    # at three, so a runaway still ends.
+    content_mb = sum(f.stat().st_size for f in
+                     (repo / "content").rglob("*") if f.is_file()) / 1048576
+    budget = max(3600, min(10800, int(content_mb * 60)))
     res = subprocess.run(
         ["context", "--nonstop", tex_path.name],
-        cwd=out_dir, env=env, capture_output=True, text=True, timeout=3600)
+        cwd=out_dir, env=env, capture_output=True, text=True, timeout=budget)
     log = (res.stdout or "") + (res.stderr or "")
     pdf_path = out_dir / f"{slug}-{lang}.pdf"
 
-    failed = bool(re.search(r"tex error\s*>", log)) or not pdf_path.exists()
+    failed = (bool(re.search(r"tex error\s*>", log))
+              or not pdf_path.exists()
+              or not _pdf_is_complete(pdf_path))
     if failed:
         # surface the actual TeX error
         errs = [ln for ln in log.splitlines()
@@ -606,6 +616,19 @@ def build(repo: Path, lang: str, *, paper: str = "A4",
     if not keep_tex:
         tex_path.unlink(missing_ok=True)
     return pdf_path
+
+
+def _pdf_is_complete(path: Path) -> bool:
+    """A killed ConTeXt leaves a large file with no xref — never publish it."""
+    try:
+        if path.stat().st_size < 1024:
+            return False
+        with path.open("rb") as fh:
+            fh.seek(max(0, path.stat().st_size - 2048))
+            tail = fh.read()
+        return b"%%EOF" in tail
+    except OSError:
+        return False
 
 
 def _page_count(pdf: Path) -> int | None:
