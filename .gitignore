@@ -5,3 +5,6 @@
 # python
 __pycache__/
 *.pyc
+
+# rollout progress (resumable; not part of the archive)
+.rollout.state
