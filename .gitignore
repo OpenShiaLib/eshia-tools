@@ -13,3 +13,11 @@ __pycache__/
 .pdf_rebuild_done
 .pdf_rebuild_logs/
 .pdf_rebuild_run.log
+
+# release refresh pass state (resumable; not part of the archive)
+.release_refresh_done
+.release_refresh_logs/
+.release_refresh_run.log
+.volumes_rebuild_done
+.volumes_rebuild_logs/
+.volumes_rebuild_run.log

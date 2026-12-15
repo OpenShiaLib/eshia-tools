@@ -166,7 +166,7 @@ def publish(repo: Path, slug: str, lang: str, zip_path: Path) -> None:
     raise RuntimeError(last)
 
 
-def process(repo: Path, dry: bool, no_upload: bool) -> str:
+def process(repo: Path, dry: bool, no_upload: bool, force: bool = False) -> str:
     lang = lang_branch.source_lang(repo)
     if not bookio.has_book(repo, lang):
         return f"  skip {repo.name}: no {lang} content"
@@ -176,11 +176,13 @@ def process(repo: Path, dry: bool, no_upload: bool) -> str:
     if not ok:
         return f"  skip {repo.name}: {why}"
 
-    # resumable: a restart must not rebuild 111 volumes from scratch
-    if gh(["release", "view", TAG, "--repo", f"{ACCOUNT}/{slug}",
-           "--json", "assets", "--jq",
-           f"[.assets[].name] | any(contains(\"{slug}-{lang}-volumes.zip\"))"],
-          check=False).stdout.strip() == "true":
+    # resumable: a restart must not rebuild 111 volumes from scratch.
+    # --force rebuilds even when a ZIP is already on the release (used when
+    # the content or the PDF builder changed and the ZIP is stale).
+    if not force and gh(["release", "view", TAG, "--repo", f"{ACCOUNT}/{slug}",
+                         "--json", "assets", "--jq",
+                         f"[.assets[].name] | any(contains(\"{slug}-{lang}-volumes.zip\"))"],
+                        check=False).stdout.strip() == "true":
         print(f"  skip {repo.name}: volumes.zip already published")
         return ""
 
@@ -221,6 +223,8 @@ def main() -> int:
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--no-upload", action="store_true")
+    ap.add_argument("--force", action="store_true",
+                    help="rebuild even if volumes.zip is already published")
     a = ap.parse_args()
 
     if a.all:
@@ -232,7 +236,7 @@ def main() -> int:
 
     failed = []
     for repo in repos:
-        res = process(repo, a.dry_run, a.no_upload)
+        res = process(repo, a.dry_run, a.no_upload, force=a.force)
         if res:
             print(res)
             if res.startswith("UPLOAD_FAILED"):
