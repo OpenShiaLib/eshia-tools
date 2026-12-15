@@ -95,6 +95,26 @@ Goal: web publication first, then printable PDF, then translations — so resear
       `https://github.com/<owner>/<repo>/releases/latest/download/<asset>`
       اشاره می‌کنند و **هیچ فایلی را داخلِ مخزن کپی نمی‌کنند.**
 
+13. **کتابِ چندجلدی هرگز به‌صورتِ یک `PDF`ِ تکی تولید نمی‌شود.**
+    ساختنِ `<slug>-<lang>.pdf` برای کتابی که `release/<slug>-<lang>-volumes.zip`
+    دارد **ممنوع** است:
+    - چنین فایلی هرگز منتشر نمی‌شود (قاعدهٔ ۱۲)، پس **هیچ‌کس دانلودش
+      نمی‌کند** و فقط پردازش را درگیر می‌کند. نمونه‌های واقعی:
+      `mustadrik-al-wasail` با ۱۰۷MB محتوا به **۶۶۲۹ ثانیه** رسید و
+      timeout شد؛ `khatimat-al-mustadrik` بعد از **۳۶۲۲ ثانیه** فقط یک
+      PDFِ ناتمام به‌جا گذاشت؛ `bahar-al-anvar` با ۸۶ میلیون نویسه
+      چند ساعت لازم داشت.
+    - خروجِ درست **فایلِ جِلدبه‌جلد** است:
+      `tools/build_volumes.py` (با `--no-upload` وقتی ریلیز لازم نیست).
+    - **هشدارِ اندازه جایگزینِ این قاعده نیست:** حجمِ محتوا پیش‌بینی‌کنندهٔ
+      زمان نیست — `al-ghadir` با ۵۷MB در ۲۹۷۳s تمام شد و
+      `khatimat-al-mustadrik` با ۳۱MB در ۳۶۲۲s نه. تنها تشخیِ درست،
+      **وجودِ `release/*-volumes.zip`** است.
+    - این قاعده فقط متن نیست؛ **در کد هم اجرا می‌شود**: `build_pdf.build`
+      برای کتابِ کامل، وقتی `release/*-volumes.zip` وجود داشته باشد
+      `SystemExit` می‌دهد (و `publish_exports` آن را «PDF skipped» می‌خواند)،
+      و `tools/rollout_structural_fixes.py` هم همین شرط را دارد.
+
 ## ساختار مخزن / Repo layout
 
 ```

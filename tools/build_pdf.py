@@ -445,6 +445,19 @@ def build(repo: Path, lang: str, *, paper: str = "A4",
     """Build the print PDF. `book` overrides the loaded text — used to build
     one volume of a multi-volume work at a time (tools/build_volumes.py)."""
     global _IMG_LANG
+    # AGENTS.md rule 13: a multi-volume book never gets a single-file PDF.
+    # It is never published — rule 12 replaces it with a ZIP of per-volume
+    # files — so typesetting it only burns hours on a file nobody downloads.
+    # build_volumes passes book=<one volume>, so only a whole-book call is
+    # refused here; the caller (publish_exports) already treats SystemExit
+    # as "PDF skipped" and carries on with the EPUB.
+    if book is None:
+        shipped = sorted((repo / "release").glob("*-volumes.zip"))
+        if shipped:
+            raise SystemExit(
+                f"{repo.name}: single-file PDF refused by AGENTS.md rule 13 "
+                f"— this book ships as {shipped[0].name}; build the volumes "
+                "with tools/build_volumes.py instead")
     if book is None:
         try:
             book = bookio.load_book(repo, lang)
