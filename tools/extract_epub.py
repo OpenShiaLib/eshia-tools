@@ -182,8 +182,15 @@ def read_yml_scalar(text: str, key: str) -> str | None:
     return val or None
 
 
+# A byte-order mark left behind by the conversion shows up mid-text as an
+# invisible U+FEFF. It carries no meaning, trips QA's control-character
+# check (blocking), and can leak into a reader as a stray glyph — so it is
+# conversion debris and goes, exactly like a doubled space.
+_BOM = "\ufeff"
+
+
 def norm_ws(s: str) -> str:
-    s = s.replace("\r", "").replace("\u00a0", " ")
+    s = s.replace(_BOM, "").replace("\r", "").replace("\u00a0", " ")
     s = re.sub(r"[ \t]+", " ", s)
     s = re.sub(r" *\n *", "\n", s)
     s = re.sub(r"\n{3,}", "\n\n", s)
@@ -191,7 +198,7 @@ def norm_ws(s: str) -> str:
 
 
 def norm_inline(s: str) -> str:
-    s = s.replace("\r", "").replace("\u00a0", " ")
+    s = s.replace(_BOM, "").replace("\r", "").replace("\u00a0", " ")
     return re.sub(r"[ \t]+", " ", s).strip()
 
 

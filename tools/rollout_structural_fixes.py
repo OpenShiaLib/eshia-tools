@@ -99,20 +99,21 @@ def process(repo: pathlib.Path) -> tuple[bool, str]:
         sh(["git", "-C", str(repo), "checkout", "--", "content/"])
         return False, "QA blocking — content rolled back\n" + out
 
-    # A single-file PDF stops being the deliverable above a certain size:
-    # these books ship as a ZIP of per-volume files (AGENTS.md rule 12), and
-    # typesetting bahar-al-anvar's 86M characters in one pass costs hours
-    # and yields a half-gigabyte file nobody opens. The text, the EPUB and
-    # the webbook still get fixed; the volume build is a separate pass with
-    # --no-upload.
-    content_mb = sum(f.stat().st_size for f in (repo / "content").rglob("*")
-                     if f.is_file()) / 1048576
-    if content_mb > 200:
-        steps.append(f"[build_pdf] skipped: {content_mb:.0f} MB of content — "
-                     "too large for one typeset pass; this book ships as a "
-                     "volume ZIP (tools/build_volumes.py --no-upload)")
-        print(f"    (single-file PDF skipped: {content_mb:.0f} MB content)",
-              flush=True)
+    # A single-file PDF is not the deliverable for a multi-volume book:
+    # those ship as a ZIP of per-volume files (AGENTS.md rule 12), so the
+    # single file is never published and typesetting it costs hours for
+    # nothing — mustadrik-al-wasail needed 6,629s and still timed out, and
+    # bahar-al-anvar's 86M characters would take longer. The text, the EPUB
+    # and the webbook still get fixed; the volume build is a separate pass
+    # with build_volumes --no-upload when releases are due again.
+    volumes = sorted((repo / "release").glob("*-volumes.zip"))
+    if volumes:
+        content_mb = sum(f.stat().st_size for f in (repo / "content").rglob("*")
+                         if f.is_file()) / 1048576
+        steps.append(f"[build_pdf] skipped: ships as {volumes[0].name} "
+                     f"({content_mb:.0f} MB of content) — the single-file "
+                     "PDF is not a published asset for this book")
+        print("    (single-file PDF skipped: multi-volume book)", flush=True)
     else:
         ok, out = run_tool("build_pdf.py", ["--repo", str(repo)])
         steps.append(out)
