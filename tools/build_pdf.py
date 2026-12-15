@@ -163,29 +163,103 @@ NOTICE = {
 
 # ------------------------------------------------------------------ blocks
 
-def render_paragraph(blk: dict, notes: list | None = None) -> str:
-    """Escape the body and collect its footnotes into `notes`.
+class _NoteSink:
+    """Endnotes of the current major division.
 
-    The (N) markers stay in the text as they are; the note bodies are printed
-    at the end of the chapter instead of being handed to ConTeXt's
-    \\\\footnote. That machinery typesets notes through the margin/construction
-    handler, which fails on this corpus with
-    `Argument of \\\\74>t has an extra }` (the failing note is 5000 characters
-    long) and, in the Arabic books, `typo-lin.lmt '__index' chain too long`.
-    Moving them to the end of the chapter keeps every word and every number
-    and removes the failure mode entirely.
+    `display` restarts at 1 for each notes section; `next_id` never resets,
+    so the anchor ids (fn:… / fnref:…) stay unique in the whole PDF.
+    """
+
+    def __init__(self) -> None:
+        self.notes: list[tuple[str, int, str]] = []   # (id, display, body)
+        self.display = 0
+        self.next_id = 0
+
+    def add(self, body: str) -> tuple[str, int]:
+        self.display += 1
+        self.next_id += 1
+        nid = str(self.next_id)
+        self.notes.append((nid, self.display, body))
+        return nid, self.display
+
+    def reset(self) -> None:
+        self.notes = []
+        self.display = 0
+
+    def __bool__(self) -> bool:
+        return bool(self.notes)
+
+
+def _fn_marker(nid: str, num: int) -> str:
+    """Clickable superscript reference in the body text."""
+    return (f"\\reference[fnref:{nid}]{{}}"
+            f"\\goto{{\\high{{({unify_digits(str(num))})}}}}[fn:{nid}]")
+
+
+_FN_INLINE_RE = re.compile(
+    r"[(（]\s*([0-9\u0660-\u0669\u06F0-\u06F9]{1,3})\s*[)）]")
+
+
+def _same_ref(a: str, b: str) -> bool:
+    try:
+        return int(a) == int(b)
+    except (TypeError, ValueError):
+        return a == b
+
+
+def render_paragraph(blk: dict, notes: "_NoteSink | None" = None) -> str:
+    """Escape the body and attach its footnotes to the endnotes sink.
+
+    The note bodies are printed once at the end of the major division (see
+    build()): ConTeXt's own \\\\footnote fails on this corpus — the margin
+    and construction handlers die with `Argument of ... has an extra }` on
+    the 5000-character notes and, in the Arabic books, with
+    `typo-lin.lmt '__index' chain too long`.
+
+    An inline "(N)" that matches an attached note's ref becomes a clickable
+    superscript marker carrying the note's sequential number in the section.
+    A note with no inline marker is marked at the end of its paragraph, so
+    every endnote links back to the passage it annotates.
     """
     text = blk.get("text", "")
-    fns = blk.get("footnotes") or []
     if not text.strip():
         return ""
-    if notes is not None:
-        for f in fns:
-            body = esc(f.get("text", ""))
-            if body:
-                notes.append((str(f.get("ref")), body))
-    return esc(text)
+    fns = blk.get("footnotes") or []
+    if notes is None or not fns:
+        return esc(text)
 
+    placements: list[tuple[str, str]] = []
+    for f in fns:
+        body = esc(f.get("text", ""))
+        if not body:
+            continue
+        nid, num = notes.add(body)
+        placements.append((str(f.get("ref", "")).strip(),
+                           _fn_marker(nid, num)))
+    if not placements:
+        return esc(text)
+
+    used = [False] * len(placements)
+    out: list[str] = []
+    pos = 0
+    for m in _FN_INLINE_RE.finditer(text):
+        try:
+            want = str(int(m.group(1)))
+        except ValueError:
+            continue
+        k = next((i for i, (r, _mk) in enumerate(placements)
+                  if not used[i] and _same_ref(r, want)), None)
+        if k is None:
+            continue
+        used[k] = True
+        out.append(esc(text[pos:m.start()]))
+        out.append(placements[k][1])
+        pos = m.end()
+    out.append(esc(text[pos:]))
+    for i, (_r, mk) in enumerate(placements):
+        if not used[i]:
+            out.append(" " + mk)
+    return "".join(out)
 
 def render_image(blk: dict, repo: Path) -> str:
     media = blk.get("media")
@@ -248,7 +322,7 @@ def _keep_page_markers(blocks: list) -> set:
     return keep
 
 
-def render_block(blk: dict, repo: Path, notes: list | None = None) -> str:
+def render_block(blk: dict, repo: Path, notes: "_NoteSink | None" = None) -> str:
     t = blk.get("type")
     if t == "page":
         # Original print page number, kept so the PDF stays citable against
@@ -285,7 +359,13 @@ def render_block(blk: dict, repo: Path, notes: list | None = None) -> str:
     return ""
 
 
-NOTES_LABEL = {"ar": "الحواشي", "fa": "حواشي", "en": "Notes", "ur": "حواشی"}
+NOTES_LABEL = {"ar": "الحواشي", "fa": "حواشی", "ur": "حواشی",
+               "en": "Notes", "fr": "Notes", "es": "Notas", "pt": "Notas",
+               "ru": "Примечания", "zh": "注释", "hi": "टिप्पणियाँ"}
+TOC_LABEL = {"ar": "فهرس المحتويات", "fa": "فهرست مطالب",
+             "ur": "فہرست مضامین", "en": "Contents",
+             "fr": "Table des matières", "es": "Índice", "pt": "Sumário",
+             "ru": "Содержание", "zh": "目录", "hi": "विषय-सूची"}
 
 
 # ---------------------------------------------------------------- preamble
@@ -350,7 +430,8 @@ PREAMBLE = r"""%% Generated by Eshia tools/build_pdf.py — do not edit by hand.
 \setuplayout
   [backspace=18mm,cutspace=18mm,topspace=18mm,bottomspace=18mm,
    header=8mm,footer=10mm,width=middle]
-\setuppagenumbering[state=start,location={command:\tfx}__NUMCONV__]
+\setuppagenumbering[state=start,location={command:\tfx}]
+__PAGENUM__
 
 %% ---- Arabic-script shaping (required for connected letterforms) ----
 %% Inherit ConTeXt's own [arabic] preset instead of restating the feature
@@ -400,15 +481,25 @@ PREAMBLE = r"""%% Generated by Eshia tools/build_pdf.py — do not edit by hand.
 %% chapter numbering stays off.
 %% Unnumbered heads: \chapter would print numbers and numbering=no is not
 %% honoured by this engine, so the unnumbered \subject family is used.
+%% Interactive PDF: clickable links, and unnumbered heads that still
+%% register in ConTeXt's lists (needed for both \placelist and bookmarks).
+\setupinteraction
+  [state=start,color=darkblue,contrastcolor=darkblue,style=normal,
+   focus=standard]
+\setupinteractionscreen[option=bookmark]
 \setuphead [subject]
-  [style={\bf\tf}, align={__SUBJECT_ALIGN__},
+  [style={\bf\tf}, align={__SUBJECT_ALIGN__}, incrementnumber=list,
    before={\page\blank[3*big]}, after={\blank[2*big]}]
 \setuphead [subsubject]
-  [style=\bf, align={__SUB_ALIGN__}, before={\blank[big]}, after={\blank},
-   page=no]
+  [style=\bf, align={__SUB_ALIGN__}, incrementnumber=list,
+   before={\blank[big]}, after={\blank}, page=no]
 \setuphead [subsubsubject]
-  [style=\bf, align={__SUB_ALIGN__}, before={\blank}, after={\blank},
-   page=no]
+  [style=\bf, align={__SUB_ALIGN__}, incrementnumber=list,
+   before={\blank}, after={\blank}, page=no]
+
+%% Full outline in the viewer sidebar; the printed front TOC is chosen in
+%% build() from the number of sub-entries.
+\placebookmarks[subject,subsubject][subject]
 
 %% ---- Title page ----
 \starttext
@@ -423,6 +514,8 @@ PREAMBLE = r"""%% Generated by Eshia tools/build_pdf.py — do not edit by hand.
 {\tfx __PUBLISHED__}
 \stopalignment
 \page
+
+__TOC__
 
 %% ---- Body ----
 """
@@ -470,16 +563,24 @@ def build(repo: Path, lang: str, *, paper: str = "A4",
 
     rtl = book.get("direction") == "rtl" or lang in RTL_LANGS
     align = "r2l" if rtl else "l2r"
-    # `align=center` / `align=right` silently reset a heading to LTR (and in
-    # ConTeXt `right` means ragged-right, i.e. flush-left), so RTL builds
-    # have to say r2l explicitly on every head.
-    subject_align = "{r2l,middle}" if rtl else "center"
-    sub_align = "{r2l,flushright,nothyphenated}" if rtl else "right"
-    # *decimals, not *numerals: the latter turn into abjad letters.
-    numconv = ("" if not rtl else
-               (",conversion=arabicdecimals" if lang == "ar"
-                else ",conversion=persiandecimals" if lang in ("fa", "ur")
-                else ""))
+    # `align=center` / `align=right` silently reset a heading to LTR, and in
+    # an r2l paragraph `flushright` actually pushes the line to the LEFT
+    # margin, so RTL builds say r2l explicitly and use plain `right`.
+    # (The braces around the value are already in the PREAMBLE: passing a
+    # second pair produced align={{r2l,…}}, which ConTeXt read as a list of
+    # two single-token alignments rather than one two-token value.)
+    subject_align = "r2l,middle" if rtl else "center"
+    sub_align = "r2l,right,nothyphenated" if rtl else "right"
+    # \setuppagenumbering's conversion= is ignored by ConTeXt LMTX (the footer
+    # came out ASCII); the conversion has to be set on \setupuserpagenumber,
+    # which also drives the page column of \placelist.  *decimals, not
+    # *numerals — the latter turn into abjad letters.
+    if rtl and lang == "ar":
+        pagenum = "\\setupuserpagenumber[numberconversion=arabicdecimals]"
+    elif rtl and lang in ("fa", "ur"):
+        pagenum = "\\setupuserpagenumber[numberconversion=persiandecimals]"
+    else:
+        pagenum = ""
 
     primary, fallback = FONT_BY_LANG.get(lang, FONT_BY_LANG["en"])
     # Noto Naskh Arabic ships only as a variable font: pointing SerifBold at
@@ -503,6 +604,28 @@ def build(repo: Path, lang: str, *, paper: str = "A4",
     if sample is not None:
         chapters = [c for c in chapters if c["blocks"]][:sample]
 
+    notes_sink = _NoteSink()
+
+    def flush_notes() -> None:
+        """Close the endnotes of the division that just ended.
+
+        Called only at a major-division boundary or at the end of the book.
+        A notes section that starts in the middle of a discussion is what
+        made the endnotes read as stray paragraphs between two lines of
+        prose; a depth-2 sub-topic or a short depth-1 item never gets one.
+        Each section restarts its display numbering at 1.
+        """
+        if not notes_sink.notes:
+            return
+        parts.append("\\page")
+        parts.append(f"\\subsubject{{{NOTES_LABEL.get(lang, 'Notes')}}}")
+        for nid, num, body in notes_sink.notes:
+            num_s = unify_digits(str(num))
+            parts.append(
+                f"\\reference[fn:{nid}]{{}}"
+                f"{{\\tfx \\goto{{{num_s}.}}[fnref:{nid}] {body}}}\\par")
+        notes_sink.reset()
+
     for ci, ch in enumerate(chapters, 1):
         ch_title = (ch.get("title") or "").strip()
         # Three tiers, from the HTML heading level the flat NCX could not
@@ -514,17 +637,23 @@ def build(repo: Path, lang: str, *, paper: str = "A4",
         depth = int(ch.get("depth") or 0)
         head = ("subject" if depth <= 0 else
                 "subsubject" if depth == 1 else "subsubsubject")
+        if depth <= 0 and ci > 1:
+            flush_notes()
         if ch_title:
             if depth <= 0 and ci > 1:
                 parts.append("\\page")   # only major divisions break the page
-            parts.append(f"\\{head}{{{esc(ch_title)}}}")
-            # notes that belong to the heading itself (verse references)
+            markers = ""
+            # Notes that belong to the heading itself (verse references):
+            # folded into the same endnote collector, marked on the heading,
+            # never printed bare under the title.
             for fn in ch.get("footnotes") or []:
-                ref = fn.get("ref")
                 body = esc(fn.get("text", ""))
-                if body:
-                    parts.append(f"{{\\tfx {unify_digits(str(ref))}. {body}}}")
-        notes: list = []
+                if not body:
+                    continue
+                nid, num = notes_sink.add(body)
+                markers += _fn_marker(nid, num)
+            title_tex = esc(ch_title) + ((" " + markers) if markers else "")
+            parts.append(f"\\{head}{{{title_tex}}}")
         keep_marks = _keep_page_markers(ch["blocks"])
         pending_page = None
         first_h = True
@@ -543,7 +672,7 @@ def build(repo: Path, lang: str, *, paper: str = "A4",
                     first_h = False
                     continue
                 first_h = False
-            out = render_block(blk, repo, notes)
+            out = render_block(blk, repo, notes_sink)
             if not out:
                 continue
             if pending_page is not None:
@@ -552,12 +681,27 @@ def build(repo: Path, lang: str, *, paper: str = "A4",
             parts.append(out)
         if pending_page is not None:
             parts.append("{\\tfx [" + unify_digits(str(pending_page)) + "]}")
-        if notes:
-            parts.append(f"\\subsubject{{{NOTES_LABEL.get(lang, 'Notes')}}}")
-            for ref, body in notes:
-                parts.append(f"{{\\tfx {unify_digits(str(ref))}. {body}}}")
+
+    flush_notes()
 
     body = "\n".join(parts)
+
+    # Clickable front-of-book contents.  The sidebar outline always carries
+    # the full tree; the printed TOC is trimmed to the major divisions when
+    # a book has hundreds of sub-entries (nahj-al-balagha has 1,608) — a
+    # full list would put dozens of pages of dot leaders in front of the
+    # text.  alternative=b (not c): c's dot leaders overflow in RTL.
+    n_sub = sum(1 for c in chapters if int(c.get("depth") or 0) == 1)
+    n_sub += sum(1 for c in chapters for blk in (c.get("blocks") or [])
+                 if blk.get("type") == "h" and int(blk.get("level") or 4) <= 3)
+    toc_levels = "subject,subsubject" if n_sub <= 250 else "subject"
+    toc_tex = (
+        "\\startalignment[middle]\n"
+        "{\\bf\\tf " + esc(TOC_LABEL.get(lang, "Contents")) + "}\n"
+        "\\stopalignment\n"
+        "\\blank[big]\n"
+        "\\placelist[" + toc_levels + "][alternative=b, interaction=all]\n"
+        "\\page\n")
 
     # TeX reads a source line into a fixed-size buffer; a line longer than
     # that buffer is silently truncated, which cuts off the closing brace of
@@ -578,7 +722,8 @@ def build(repo: Path, lang: str, *, paper: str = "A4",
            .replace("__SRCID__", esc(str(_source_id(book))))
            .replace("__LANGNAME__", esc(LANG_NAMES.get(lang, lang)))
            .replace("__NOTICE__", esc(notice))
-           .replace("__NUMCONV__", numconv)
+           .replace("__PAGENUM__", pagenum)
+           .replace("__TOC__", toc_tex)
            .replace("__SUBJECT_ALIGN__", subject_align)
            .replace("__SUB_ALIGN__", sub_align)
            .replace("__PUBLISHED__",

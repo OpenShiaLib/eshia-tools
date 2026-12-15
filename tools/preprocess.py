@@ -39,9 +39,29 @@ BOM = "\ufeff"
 CONTROL_RE = re.compile("[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]")
 JUNK_PARA = re.compile(
     r"^\s*(?:[-\u2013\u2014_=*\u2022]+|\.\.\.|Unknown|undefined|null)\s*$")
-# "1- (1) <note body>" — a footnote printed as a body paragraph
-FN_PARA = re.compile(r"^\s*(\d{1,2})\s*[-\u2013\u2014]\s*\(\1\)\s*(.*)$",
-                     re.S)
+# A page-bottom footnote list flattened into the body flow. Two shapes in
+# this corpus: "1- (1) body" (Calibre/Noor) and "1- 1) body" (closing-paren
+# style, e.g. ayn-al-hayat). The printed outer/inner counters do not always
+# agree (abaqat-al-anvar prints "1- (2)"), so they are captured separately,
+# and digits may be ASCII, Arabic-Indic (٠-٩) or Persian (۰-۹): \d matches
+# all three and int() parses them.
+FN_PARA = re.compile(
+    r"^\s*(\d{1,3})\s*[-\u2013\u2014]\s*(?:\((\d{1,3})\)|(\d{1,3})\))\s*(.*)$",
+    re.S)
+
+# The numeric marker a note may repeat at its own start: "(1)", "1)", "1-", "1.".
+NOTE_MARK = re.compile(
+    r"^\s*(?:\(\s*\d{1,3}\s*\)|\d{1,3}\s*[\)\-–—.])\s*")
+
+
+def note_key(s: str) -> str:
+    """Comparison key for a note body: no leading number, no whitespace.
+
+    Used to compare a body paragraph ("1- (1) ...") against a footnote body
+    already attached to the text. Without stripping the leading marker the
+    two never compared equal and the duplicate survived.
+    """
+    return norm(NOTE_MARK.sub("", s or ""))
 
 # --- paragraph reflow (see skills/text-clarification) -------------------
 SENT_END = re.compile(r"[.!?\u06D4:\u201d\u00bb\u2019\u060c]\s*$|[.!?:]\s*$")
@@ -161,22 +181,32 @@ def process(repo: Path, lang: str, dry_run: bool) -> int:
     ledger: Counter = Counter()
     details: list[str] = []
 
+    # Footnote bodies the book already carries (from the source's <a title>).
+    # Built for the whole book, not per chapter: a duplicate paragraph can
+    # land in the adjacent chapter after a page break. Both the raw text and
+    # the version after clean + clarify are kept, because the clarifier
+    # unpacks the editor's shorthand ("في ب و ج") in the body paragraph too —
+    # comparing only the raw form was why the duplicate survived in
+    # masar-al-shia.
+    attached_bodies: set[str] = set()
+    for ch in book["chapters"]:
+        fns_all = list(ch.get("footnotes") or [])
+        for blk in ch["blocks"]:
+            fns_all += blk.get("footnotes") or []
+        for f in fns_all:
+            raw = f.get("text") or ""
+            attached_bodies.add(note_key(raw))
+            c1, _ = clean_text(raw)
+            c2, _ = apply_rules(c1, applicable)
+            attached_bodies.add(note_key(c2))
+    attached_bodies.discard("")
+
     out_chapters = []
     for ch in book["chapters"]:
         title = norm(ch.get("title", ""))
         new_blocks = []
         seen_title_para = False
         ch_footnotes: list = []
-
-        # Footnote bodies this chapter already carries (taken from the
-        # source's title attributes). Calibre also prints each of them as a
-        # body paragraph ("1- (1) ..."), which would render the note twice.
-        attached_bodies = {
-            norm(re.sub(r"^\(\d+\)", "", f.get("text") or ""))
-            for blk in ch["blocks"]
-            for f in (blk.get("footnotes") or [])
-        }
-        attached_bodies.discard("")
 
         for b in ch["blocks"]:
             b = dict(b)
@@ -227,10 +257,19 @@ def process(repo: Path, lang: str, dry_run: bool) -> int:
             if b.get("type") == "p":
                 m = FN_PARA.match(t or "")
                 if m:
-                    body = norm(m.group(2))
+                    # group(4) is the body (groups 1-3 are the two counters)
+                    body = note_key(m.group(4))
                     if body and body in attached_bodies:
                         ledger["dropped duplicate footnote paragraph"] += 1
-                        details.append(f"{ch['id']}: note already attached -> {body[:50]!r}")
+                        details.append(f"{ch['id']}: note already attached -> {body[:60]!r}")
+                        # The printer's rule (<hr>) introduces the page-bottom
+                        # note list; once the notes are gone it is a stray
+                        # divider, so take it with them.
+                        if (new_blocks and new_blocks[-1].get("type") == "hr"
+                                and (len(new_blocks) == 1
+                                     or new_blocks[-2].get("type") in ("page", "hr"))):
+                            new_blocks.pop()
+                            ledger["dropped orphaned hr"] += 1
                         continue
 
             # --- 2. junk-only paragraphs --------------------------------
@@ -262,7 +301,14 @@ def process(repo: Path, lang: str, dry_run: bool) -> int:
             refs = set(re.findall(r"\((\d{1,3})\)", t or ""))
             fns = b.get("footnotes") or []
             if fns:
-                kept = [f for f in fns if str(f.get("ref")) in refs]
+                # A paragraph with no inline marker at all is one whose notes
+                # were attached as a group (e.g. the margin references
+                # clarify_refs.py attaches). Keeping them is deliberate — the
+                # PDF puts a marker at the end of the paragraph for them.
+                if not refs:
+                    kept = list(fns)
+                else:
+                    kept = [f for f in fns if str(f.get("ref")) in refs]
                 if len(kept) != len(fns):
                     ledger["dropped unreferenced footnote body"] += 1
                     details.append(
@@ -276,9 +322,17 @@ def process(repo: Path, lang: str, dry_run: bool) -> int:
                     # ("(1) في ب و ج ..."), while the paragraph already carries
                     # (1). Drop the copy inside the note; the marker in the
                     # paragraph stays, so nothing is lost.
-                    ref = str(f.get("ref", "")).strip()
-                    m = re.match(r"^\s*\(" + re.escape(ref) + r"\)\s*", fx)
-                    if ref and m:
+                    # Both parenthesised "(1)" and closing-paren "1)" forms
+                    # repeat the printed marker inside the note (ayn-al-hayat
+                    # prints "1) سورۀ قلم:4."; the old \(...\) match left
+                    # it in and the PDF showed "١. ١) ...").  Strip the marker
+                    # whatever its number: the printed footnote counter and
+                    # the anchor counter disagree in ~1,500 notes across the
+                    # corpus (abaqat-al-anvar prints "(2)" while the anchor
+                    # gave ref 1), and the endnote numbering is ours now.
+                    m = re.match(
+                        r"^\s*(?:\(\s*\d{1,3}\s*\)|\d{1,3}\))\s*", fx)
+                    if m:
                         fx = fx[m.end():].strip()
                         led.append("stripped duplicated footnote marker")
                     f["text"] = fx
@@ -356,7 +410,7 @@ def process(repo: Path, lang: str, dry_run: bool) -> int:
                   + [f"{v:4d}  {k}" for k, v in ledger.most_common()]
                   + ["", "## details"] + details[:200]) + "\n",
         encoding="utf-8")
-    print(f"     wrote {out}")
+    print(f"     wrote {repo / 'content' / lang / 'book.json'}")
     print(f"     log   {log}")
     return 0
 
