@@ -39,14 +39,16 @@ BOM = "\ufeff"
 CONTROL_RE = re.compile("[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]")
 JUNK_PARA = re.compile(
     r"^\s*(?:[-\u2013\u2014_=*\u2022]+|\.\.\.|Unknown|undefined|null)\s*$")
-# A page-bottom footnote list flattened into the body flow. Two shapes in
-# this corpus: "1- (1) body" (Calibre/Noor) and "1- 1) body" (closing-paren
-# style, e.g. ayn-al-hayat). The printed outer/inner counters do not always
-# agree (abaqat-al-anvar prints "1- (2)"), so they are captured separately,
-# and digits may be ASCII, Arabic-Indic (٠-٩) or Persian (۰-۹): \d matches
-# all three and int() parses them.
+# A page-bottom footnote list flattened into the body flow. Three shapes in
+# this corpus: "1- (1) body" (Calibre/Noor), "1- 1) body" (closing-paren
+# style, e.g. ayn-al-hayat) and "1- 1. body" (dot style, e.g.
+# bahar-al-anvar and tohfat-al-zair). The printed outer/inner counters do not
+# always agree (abaqat-al-anvar prints "1- (2)"), so they are captured
+# separately, and digits may be ASCII, Arabic-Indic (٠-٩) or Persian (۰-۹):
+# \d matches all three and int() parses them.
 FN_PARA = re.compile(
-    r"^\s*(\d{1,3})\s*[-\u2013\u2014]\s*(?:\((\d{1,3})\)|(\d{1,3})\))\s*(.*)$",
+    r"^\s*(\d{1,3})\s*[-\u2013\u2014]\s*"
+    r"(?:\((\d{1,3})\)|(\d{1,3})\)|(\d{1,3})\.)\s*(.*)$",
     re.S)
 
 # The numeric marker a note may repeat at its own start: "(1)", "1)", "1-", "1.".
@@ -257,8 +259,8 @@ def process(repo: Path, lang: str, dry_run: bool) -> int:
             if b.get("type") == "p":
                 m = FN_PARA.match(t or "")
                 if m:
-                    # group(4) is the body (groups 1-3 are the two counters)
-                    body = note_key(m.group(4))
+                    # group(5) is the body (groups 1-4 are the two counters)
+                    body = note_key(m.group(5))
                     if body and body in attached_bodies:
                         ledger["dropped duplicate footnote paragraph"] += 1
                         details.append(f"{ch['id']}: note already attached -> {body[:60]!r}")
