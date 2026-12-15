@@ -12,3 +12,4 @@ __pycache__/
 # PDF rebuild pass state (resumable; not part of the archive)
 .pdf_rebuild_done
 .pdf_rebuild_logs/
+.pdf_rebuild_run.log
