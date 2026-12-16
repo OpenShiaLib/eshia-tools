@@ -78,7 +78,7 @@ SENT_END = re.compile(r"[.!?\u06D4:\u201d\u00bb\u2019\u060c]\s*$|[.!?:]\s*$")
 NEW_UNIT = re.compile(
     r"^\s*(?:\d+\s*[-\u2013\u2014]\s*)?"
     r"(?:باب|فصل|قال|روى|عنْ|حَدَّثَنَا|بِسْمِ|الْحَمْدُ|أَمَّا|المقدمة|مقدمه)\b")
-MAX_MERGE = 1200
+MAX_MERGE = 20000
 
 
 def norm(s: str) -> str:

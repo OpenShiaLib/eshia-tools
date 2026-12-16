@@ -62,6 +62,15 @@ NEW_UNIT = re.compile(
     r")")
 # …وَ في رِوَائَةٍ أُخْرى / رِوَايَةٌ أُخْرى — a fresh report, not a continuation
 VARIANT = re.compile(r"ر[وو]ای|روایة|أُخرَی\s+أَن|اخرى\s+أن")
+# Some EPUBs split a paragraph at a print-page break but carry no page marker
+# between the two <p> tags. A direct p/p pair is still joined when B opens with
+# a word that cannot start a fresh paragraph in Persian/Arabic (a past
+# participle or copula continuation): `…علیه السلام نقل` / `شده که آن حضرت…`.
+# The list is deliberately tiny — a same-page pair with a real sentence start
+# stays split, as before.
+CONTINUATION = re.compile(
+    r"^\s*(?:نشده|شده|گردیده|گردید|است|نیست|هست|بود|باشد|باشند|دارد|دارند|ندارد)"
+    r"(?=\s|[،.؛:)]|$)")
 # A classical paragraph runs to thousands of characters; the old 1200
 # ceiling left every long sentence cut in half by a print-page break.
 # build_pdf.split_long_paragraph already re-splits long paragraphs at
@@ -116,14 +125,16 @@ def plan(book: dict):
         if nxt.get("type") != "p":
             k = m
             continue
-        if not pages or saw_hr:
+        a = str(blk.get("text", "")).strip()
+        b = str(nxt.get("text", "")).strip()
+        no_break = (not pages and not saw_hr and m == k + 1
+                    and bool(CONTINUATION.match(b)))
+        if (not pages and not no_break) or saw_hr:
             # two adjacent paragraphs on one page, or an authorial rule
             # between them: not a page-broken paragraph, leave it alone
             k = m
             continue
 
-        a = str(blk.get("text", "")).strip()
-        b = str(nxt.get("text", "")).strip()
         why = None
         if ends_sentence(a):
             why = "A ends a sentence"

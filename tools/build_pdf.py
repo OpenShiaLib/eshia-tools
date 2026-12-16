@@ -583,15 +583,17 @@ def build(repo: Path, lang: str, *, paper: str = "A4",
         pagenum = ""
 
     primary, fallback = FONT_BY_LANG.get(lang, FONT_BY_LANG["en"])
-    # Noto Naskh Arabic ships only as a variable font: pointing SerifBold at
-    # the same file made every heading render Regular (pdffonts showed one
-    # face). fonts.py instantiates a static 700 for it.
+    # provision() first: it generates/copies the static Bold faces, and the
+    # check below must see them in the repo before deciding they are absent.
+    provision(repo)
+
+    # Noto Naskh Arabic and Vazirmatn ship only as variable fonts: pointing
+    # SerifBold at the same file made every heading render Regular (pdffonts
+    # showed one face). fonts.py instantiates a static 700 for both.
     from fonts import FONT_BY_REG
     bold = FONT_BY_REG.get(primary, primary)
     if not (repo / "pdf" / "fonts" / bold).exists():
         bold = primary
-
-    provision(repo)
 
     slug = book.get("slug") or repo.name
     title = _book_title(book)

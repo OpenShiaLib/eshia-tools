@@ -39,10 +39,13 @@ RAW = "https://github.com/google/fonts/raw/main/"
 FONT_BY_REG = {
     "NotoNaskhArabic.ttf": "NotoNaskhArabic-Bold.ttf",
     "Amiri-Regular.ttf": "Amiri-Bold.ttf",
-    "Vazirmatn.ttf": "Vazirmatn.ttf",
+    "Vazirmatn.ttf": "Vazirmatn-Bold.ttf",
     "NotoSerif.ttf": "NotoSerif.ttf",
 }
-GENERATED = {"NotoNaskhArabic-Bold.ttf": ("NotoNaskhArabic.ttf", 700)}
+# Vazirmatn ships only as a variable font (wght 100..900, default 400);
+# pointing \bf at the same file rendered every Persian heading Regular.
+GENERATED = {"NotoNaskhArabic-Bold.ttf": ("NotoNaskhArabic.ttf", 700),
+             "Vazirmatn-Bold.ttf": ("Vazirmatn.ttf", 700)}
 
 
 def _instantiate_bold() -> None:
