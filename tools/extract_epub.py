@@ -285,9 +285,69 @@ def parse_spine(z: zipfile.ZipFile, opf: str) -> tuple[list[str], dict, str]:
 
 # ---------------------------------------------------------------- blocks
 
+FOOTNOTE_ID_PREFIX = "content_note_"
+
+
+def scan_footnote_targets(body) -> tuple[dict[str, str], set[str]]:
+    """Return ({target_id: text}, ids linked by an inline footnote anchor).
+
+    Footnoted EPUBs in this corpus store each note twice: inline as
+    `<a class="contentnotelink" href="#content_note_301_1" title="...">(1)</a>`
+    and again at the bottom of the printed page as
+    `<hr class="contenthr"/><div id="content_note_301_1">1- ...</div>`.
+    The second copy is the converter's page furniture, not prose; the inline
+    anchor's href is how we recognise it. `linked` holds only ids an anchor
+    actually pointed at — an unlinked content_note_ div is real text and is
+    kept.
+    """
+    linked: set[str] = set()
+    for el in body.iter():
+        if not isinstance(el.tag, str):
+            continue
+        if el.tag.lower() == "a" and NOTE_LINK_CLASS in (el.get("class") or ""):
+            href = el.get("href") or ""
+            if "#" in href:
+                linked.add(href.split("#", 1)[1])
+    targets: dict[str, str] = {}
+    for el in body.iter():
+        if not isinstance(el.tag, str):
+            continue
+        eid = el.get("id")
+        if not eid:
+            continue
+        if eid.startswith(FOOTNOTE_ID_PREFIX) or eid in linked:
+            targets[eid] = norm_ws(el.text_content() or "")
+    return targets, linked
+
+
+def visible_text(body, skip_ids: set[str]) -> str:
+    """Like body.text_content() but omits the subtree of skipped ids.
+
+    Mirrors what the extractor counts after it stops emitting the page-bottom
+    note copies: text inside a skipped element is not body text (the note
+    bodies live in `footnotes`), while the element's tail sits outside it and
+    is kept, exactly as emit_from() does.
+    """
+    def walk(el) -> str:
+        parts = [el.text or ""]
+        for c in el:
+            if not isinstance(c.tag, str):
+                pass
+            elif (c.get("id") or c.get("name")) in skip_ids:
+                pass
+            else:
+                parts.append(walk(c))
+            parts.append(c.tail or "")
+        return "".join(parts)
+    return walk(body)
+
+
 class BlockBuilder:
-    def __init__(self):
+    def __init__(self, note_targets: dict[str, str] | None = None,
+                 skip_note_ids: set[str] | None = None):
         self.out: list[dict] = []
+        self.note_targets = note_targets or {}
+        self.skip_note_ids = skip_note_ids or set()
 
     # -- inline ----------------------------------------------------------
     def para(self, el) -> dict:
@@ -315,6 +375,14 @@ class BlockBuilder:
             elif t == "a" and NOTE_LINK_CLASS in cls:
                 digits = re.sub(r"\D", "", c.text or "")
                 title = htmllib.unescape(c.get("title") or "").strip()
+                if not title:
+                    href = c.get("href") or ""
+                    tid = href.split("#", 1)[1] if "#" in href else ""
+                    # fall back to the page-bottom note text; its printed
+                    # counter ("1- ...") is furniture, not note content
+                    title = re.sub(
+                        r"^\s*\d{1,3}\s*[-\u2013\u2014.)]\s*", "",
+                        self.note_targets.get(tid, "")).strip()
                 ref = int(digits) if digits else (len(footnotes) + 1)
                 footnotes.append({"ref": ref, "text": norm_ws(title)})
                 parts.append(f"({ref})")
@@ -371,6 +439,14 @@ class BlockBuilder:
         if tag in SKIP_TAGS:
             return
         cid = node.get("id") or node.get("name")
+        if cid in self.skip_note_ids:
+            # Page-bottom duplicate of a note that an inline contentnotelink
+            # anchor already captured (href="#content_note_…"). Its text is
+            # stored in the paragraph's footnotes; emitting it here prints
+            # every endnote a second time in the middle of the body. Only ids
+            # an anchor actually pointed at are skipped — an unlinked
+            # content_note_ div is real text and is kept.
+            return
         if cid:
             on_anchor(cid)
         if tag in HEADING_TAGS:
@@ -384,6 +460,9 @@ class BlockBuilder:
         elif tag == "p":
             self._emit_para(node)
         elif tag == "hr":
+            if "contenthr" in (node.get("class") or ""):
+                # the printer's rule that introduces the page-bottom note list
+                return
             self.out.append({"type": "hr"})
         elif tag == "img":
             self.out.append({"type": "image", "src": node.get("src"),
@@ -501,6 +580,7 @@ def extract_repo(repo: Path, lang: str | None = None, verbose: bool = True):
                 # this corpus ships a flat navMap (every navPoint depth 0), so
                 # the real hierarchy has to come from the h1..h6 it points at.
                 levels = anchor_heading_levels(body)
+                note_targets, linked_notes = scan_footnote_targets(body)
 
                 # navs without an anchor start a chapter at the file's top;
                 # navs with an anchor open when that element is reached.
@@ -517,7 +597,7 @@ def extract_repo(repo: Path, lang: str | None = None, verbose: bool = True):
                         seq += 1
                         open_chapter(title, depth, vol, seq, fname)
 
-                bb = BlockBuilder()
+                bb = BlockBuilder(note_targets, linked_notes)
                 seq_box = [seq]
 
                 def flush():

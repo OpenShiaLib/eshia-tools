@@ -50,6 +50,13 @@ FN_PARA = re.compile(
     r"^\s*(\d{1,3})\s*[-\u2013\u2014]\s*"
     r"(?:\((\d{1,3})\)|(\d{1,3})\)|(\d{1,3})\.)\s*(.*)$",
     re.S)
+# The same page-bottom note list also appears with a single printed counter
+# only ("1- مکارم الأخلاق، ص 68.") where the EPUB has no content_note_ id.
+# Matching that shape unconditionally would hit genuine numbered hadiths, so
+# it is used only as a fallback when the body actually equals a footnote
+# already attached to the text (see the duplicate check below).
+FN_PARA_SINGLE = re.compile(
+    r"^\s*\d{1,3}\s*[-\u2013\u2014]\s*(.*)$", re.S)
 
 # The numeric marker a note may repeat at its own start: "(1)", "1)", "1-", "1.".
 NOTE_MARK = re.compile(
@@ -261,18 +268,23 @@ def process(repo: Path, lang: str, dry_run: bool) -> int:
                 if m:
                     # group(5) is the body (groups 1-4 are the two counters)
                     body = note_key(m.group(5))
-                    if body and body in attached_bodies:
-                        ledger["dropped duplicate footnote paragraph"] += 1
-                        details.append(f"{ch['id']}: note already attached -> {body[:60]!r}")
-                        # The printer's rule (<hr>) introduces the page-bottom
-                        # note list; once the notes are gone it is a stray
-                        # divider, so take it with them.
-                        if (new_blocks and new_blocks[-1].get("type") == "hr"
-                                and (len(new_blocks) == 1
-                                     or new_blocks[-2].get("type") in ("page", "hr"))):
-                            new_blocks.pop()
-                            ledger["dropped orphaned hr"] += 1
-                        continue
+                else:
+                    # single-numbered page-bottom notes ("1- مکارم الأخلاق…");
+                    # only accept when the body is a footnote already attached
+                    ms = FN_PARA_SINGLE.match(t or "")
+                    body = note_key(ms.group(1)) if ms else None
+                if body and body in attached_bodies:
+                    ledger["dropped duplicate footnote paragraph"] += 1
+                    details.append(f"{ch['id']}: note already attached -> {body[:60]!r}")
+                    # The printer's rule (<hr class="contenthr"> survives as a
+                    # plain hr only where the extractor did not see its class)
+                    # introduces the page-bottom note list; once the notes are
+                    # gone it is a stray divider, so take it with them — also
+                    # when the block before it is a paragraph (tohfat ch 63).
+                    if new_blocks and new_blocks[-1].get("type") == "hr":
+                        new_blocks.pop()
+                        ledger["dropped orphaned hr"] += 1
+                    continue
 
             # --- 2. junk-only paragraphs --------------------------------
             if b.get("type") == "p" and JUNK_PARA.match(t or ""):

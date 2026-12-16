@@ -675,7 +675,10 @@ def build(repo: Path, lang: str, *, paper: str = "A4",
             out = render_block(blk, repo, notes_sink)
             if not out:
                 continue
-            if pending_page is not None:
+            # Glue the print-page number to the next paragraph or heading,
+            # never onto an `hr` (that left [٣٠١] stranded on its own line
+            # above the ٭ divider) nor an image: hold it until p/h.
+            if pending_page is not None and blk.get("type") in ("p", "h"):
                 out = "{\\tfx [" + unify_digits(str(pending_page)) + "]} " + out
                 pending_page = None
             parts.append(out)

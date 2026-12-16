@@ -40,11 +40,26 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import bookio  # noqa: E402
 
 SENT_END = re.compile(r"[.!?…؟»﴿﴾\u06D4:؛]\s*$")
-# B must not open a new unit. `فلما` is in here because it opens a fresh
-# event ("when he said this, a man came forward…"), and merging that onto the
-# line that precedes it would swallow a paragraph break the edition meant.
+# An inline footnote marker is not sentence punctuation: a paragraph ending
+# "…باشد». (3)" is a finished sentence, and merging it onto the next half
+# stole (3)'s note with it.
+_TRAILING_FN = re.compile(r"(?:\s*\(\d{1,3}\))*\s*$")
+
+
+def ends_sentence(text: str) -> bool:
+    return bool(SENT_END.search(_TRAILING_FN.sub("", text.strip())))
+
+
+# B must not open a new unit. `فلما` opens a fresh event ("when he said this,
+# a man came forward…"); numbered items ("2. …", "۳- …") and parenthetical
+# editorial remarks must not be swallowed onto the previous line either.
 NEW_UNIT = re.compile(
-    r"^\s*(باب|فصل|کتاب|قال|فلما|فَلَمّا|روى|روي|نَقَل|اَخْبَرَ|\d+\s*[-–])")
+    r"^\s*(?:"
+    r"(?:[0-9\u0660-\u0669\u06F0-\u06F9]+\s*[-\u2013\u2014.)]\s*)?"
+    r"(?:باب|فصل|کتاب|قال|فلما|فَلَمّا|روى|روي|نَقَل|اَخْبَرَ)"
+    r"|[0-9\u0660-\u0669\u06F0-\u06F9]+\s*[-\u2013\u2014.)]"
+    r"|\("
+    r")")
 # …وَ في رِوَائَةٍ أُخْرى / رِوَايَةٌ أُخْرى — a fresh report, not a continuation
 VARIANT = re.compile(r"ر[وو]ای|روایة|أُخرَی\s+أَن|اخرى\s+أن")
 # A classical paragraph runs to thousands of characters; the old 1200
@@ -57,11 +72,16 @@ MAX_JOIN = 20000
 def plan(book: dict):
     """Walk the whole book as one stream and find rejoinable pairs.
 
-    Returns (merges, suspects). A merge is (chapter, a_index, b_index,
-    pages) where `pages` are the print-page numbers that sat between the two
-    halves — they are recorded on the merged paragraph so a citation still
-    resolves (AGENTS.md rule 8: the page markers themselves are data and are
-    never deleted).
+    A pair is only joined when a real print-page break sits between the two
+    halves: at least one `page` block (len(pages) > 0), no authorial `hr`
+    between them, A does not end a sentence (a trailing `(n)` marker does
+    not hide the full stop), B does not open a new unit, and the join stays
+    under MAX_JOIN. Two adjacent paragraphs on the same page are never
+    merged.
+
+    A merge is (chapter_of_A, A_index, chapter_of_B, B_index, pages); the
+    chapters can differ when the print page broke at a chapter boundary —
+    both indices have to be kept, not just one.
     """
     flat = []                       # (chapter, block index)
     for ci, ch in enumerate(book["chapters"]):
@@ -76,15 +96,18 @@ def plan(book: dict):
         if blk.get("type") != "p":
             k += 1
             continue
-        # only page/hr may separate the two halves
-        m, pages = k + 1, []
+        # only `page` blocks may separate the two halves; an authorial hr is
+        # the edition's own divider and forbids the merge
+        m, pages, saw_hr = k + 1, [], False
         while m < len(flat):
             cj, bj = flat[m]
             t = book["chapters"][cj]["blocks"][bj].get("type")
-            if t not in ("page", "hr"):
-                break
             if t == "page":
                 pages.append(book["chapters"][cj]["blocks"][bj].get("n"))
+            elif t == "hr":
+                saw_hr = True
+            else:
+                break
             m += 1
         if m >= len(flat):
             break
@@ -93,11 +116,16 @@ def plan(book: dict):
         if nxt.get("type") != "p":
             k = m
             continue
+        if not pages or saw_hr:
+            # two adjacent paragraphs on one page, or an authorial rule
+            # between them: not a page-broken paragraph, leave it alone
+            k = m
+            continue
 
         a = str(blk.get("text", "")).strip()
         b = str(nxt.get("text", "")).strip()
         why = None
-        if SENT_END.search(a):
+        if ends_sentence(a):
             why = "A ends a sentence"
         elif NEW_UNIT.match(b):
             why = "B opens a new unit"
@@ -110,46 +138,85 @@ def plan(book: dict):
                              "a_tail": a[-50:], "b_head": b[:50]})
             k = m
             continue
-        merges.append((ci, bi, bj, pages))
+        merges.append((ci, bi, cj, bj, pages))
         k = m                      # chains: the merged pair may absorb the next
     return merges, suspects
+
+
+def _carry_footnotes(a: dict, b: dict) -> None:
+    """Move B's footnotes onto A without losing or renumbering blind.
+
+    Each note keeps its original ref when that ref does not collide with a
+    note A already has. On a collision the note gets the next unused integer
+    AND the matching "(old)" marker in B's text is rewritten to "(new)"
+    before the two texts are joined — rewriting only the ref (the previous
+    code set ref = base + j) left the marker pointing at nothing, and
+    preprocess.py then dropped the note as unreferenced. That is how (4)
+    vanished in hilyat-al-muttaqin.
+    """
+    bfns = b.get("footnotes") or []
+    if not bfns:
+        return
+    afns = a.setdefault("footnotes", [])
+    used = {str(f.get("ref")) for f in afns}
+    next_ref = 1
+    for f in afns:
+        try:
+            next_ref = max(next_ref, int(str(f.get("ref"))) + 1)
+        except (TypeError, ValueError):
+            pass
+    for f in bfns:
+        carried = dict(f)
+        ref = str(f.get("ref"))
+        if ref in used:
+            while str(next_ref) in used:
+                next_ref += 1
+            new_ref = next_ref
+            next_ref += 1
+            # rewrite only the inline marker belonging to this note
+            old_marker = re.compile(r"\(\s*" + re.escape(ref) + r"\s*\)")
+            b["text"] = old_marker.sub(f"({new_ref})", str(b.get("text", "")),
+                                       count=1)
+            carried["ref"] = new_ref
+            used.add(str(new_ref))
+        else:
+            used.add(ref)
+        afns.append(carried)
 
 
 def apply(book: dict, merges) -> int:
     """Join each pair, carrying footnotes, numbering and page numbers over.
 
-    Applied back-to-front so that a chain A(page)B(page)C folds correctly:
-    C is absorbed into B first, then B — now carrying C — into A. Deleting
-    B takes its footnotes with it unless they are moved first, which is
-    exactly the bug that cost 24 notes on the first run.
+    Applied back-to-front (by chapter then block) so a chain A(page)B(page)C
+    folds correctly and a deletion never shifts an index still to be read.
+    Deleting B takes its footnotes with it unless they are moved first.
     """
     done = 0
-    for ci, ai, bi, pages in sorted(merges, key=lambda t: (-t[0], -t[1], -t[2])):
-        blocks = book["chapters"][ci]["blocks"]
-        A, B = blocks[ai], blocks[bi]
-        if blocks[bi] is not A and B.get("type") != "p":
+    for ci, ai, cj, bj, pages in sorted(
+            merges, key=lambda t: (t[0], t[1], t[2], t[3]), reverse=True):
+        blocks_a = book["chapters"][ci]["blocks"]
+        blocks_b = book["chapters"][cj]["blocks"]
+        if ai >= len(blocks_a) or bj >= len(blocks_b):
             continue
-        A["text"] = (f"{str(A.get('text', '')).rstrip()} "
-                     f"{str(B.get('text', '')).lstrip()}").strip()
-        if B.get("footnotes"):
-            fns = A.setdefault("footnotes", [])
-            base = len(fns)
-            for j, f in enumerate(B["footnotes"], 1):
-                carried = dict(f)
-                carried["ref"] = base + j
-                fns.append(carried)
-        if B.get("n") and not A.get("n"):
-            A["n"] = B["n"]
+        a_blk, b_blk = blocks_a[ai], blocks_b[bj]
+        if a_blk is b_blk or a_blk.get("type") != "p" \
+                or b_blk.get("type") != "p":
+            continue
+        _carry_footnotes(a_blk, b_blk)
+        a_blk["text"] = (f"{str(a_blk.get('text', '')).rstrip()} "
+                         f"{str(b_blk.get('text', '')).lstrip()}").strip()
+        if b_blk.get("n") and not a_blk.get("n"):
+            a_blk["n"] = b_blk["n"]
         if pages:
             # the print pages this paragraph now spans — kept as data so a
             # citation to the source edition still resolves after the join
-            seen = list(A.get("pages") or [])
+            seen = list(a_blk.get("pages") or [])
             for n in pages:
                 if n is not None and n not in seen:
                     seen.append(n)
             if seen:
-                A["pages"] = seen
-        del blocks[bi]
+                a_blk["pages"] = seen
+        del blocks_b[bj]
         done += 1
     return done
 
@@ -179,23 +246,25 @@ def main() -> int:
 
     if a.dry_run:
         print("\n  sample merges:")
-        for ci, ai, bi, pages in merges[:5]:
+        for ci, ai, cj, bj, pages in merges[:5]:
             A = book["chapters"][ci]["blocks"][ai]
-            B = book["chapters"][ci]["blocks"][bi]
+            B = book["chapters"][cj]["blocks"][bj]
             tag = f" pages={pages}" if pages else ""
-            print(f"    ch{ci}{tag}: …{str(A.get('text',''))[-45:]!r}")
+            cross = f" -> ch{cj}" if cj != ci else ""
+            print(f"    ch{ci}{tag}{cross}: …{str(A.get('text',''))[-45:]!r}")
             print(f"              + {str(B.get('text',''))[:45]!r}")
         return 0
 
     # record the ledger BEFORE the merge shifts any index
     entries = []
-    for ci, ai, bi, pages in merges:
+    for ci, ai, cj, bj, pages in merges:
         A = book["chapters"][ci]["blocks"][ai]
-        B = book["chapters"][ci]["blocks"][bi]
+        B = book["chapters"][cj]["blocks"][bj]
         tag = f", pages {pages}" if pages else ""
+        cross = f", joins ch{cj}" if cj != ci else ""
         entries.append(
             f"ch{ci}: {len(str(A.get('text','')))} + "
-            f"{len(str(B.get('text','')))} chars -> one paragraph{tag}")
+            f"{len(str(B.get('text','')))} chars -> one paragraph{tag}{cross}")
 
     n = apply(book, merges)
     bookio.save_book(repo, lang, book)

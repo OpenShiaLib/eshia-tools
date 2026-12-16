@@ -32,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bookio  # noqa: E402
 from lxml import html as lhtml
 
-from extract_epub import BlockBuilder  # noqa: E402
+from extract_epub import BlockBuilder, scan_footnote_targets, visible_text  # noqa: E402
 
 REPLACEMENT = "\ufffd"
 BOM = "\ufeff"
@@ -94,10 +94,16 @@ def source_chars(repo: Path) -> tuple[int, int, list[tuple[int, str]]]:
                 body = doc.find(".//body")
                 if body is None:
                     body = doc
-                src = body.text_content()
+                # The extractor now stops emitting the page-bottom duplicate
+                # of every footnote (ids linked by an inline contentnotelink
+                # anchor). Their text lives in block footnotes, not in the
+                # body text counted here, so exclude those subtrees from the
+                # source side too — same mirroring as PAGE_MARK.
+                note_targets, linked_notes = scan_footnote_targets(body)
+                src = visible_text(body, linked_notes)
                 src = DUMMY_HEADING.sub(" ", src)
                 src = norm(PAGE_MARK.sub(" ", src))
-                bb = BlockBuilder()
+                bb = BlockBuilder(note_targets, linked_notes)
                 bb.emit_from(body, lambda _a: None)
                 out = norm(" ".join(b.get("text", "") for b in bb.out))
                 src_total += len(src)
