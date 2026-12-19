@@ -38,7 +38,8 @@ REPLACEMENT = "\ufffd"
 BOM = "\ufeff"
 CONTROL_RE = re.compile("[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]")
 JUNK_PARA = re.compile(
-    r"^\s*(?:[-\u2013\u2014_=*\u2022]+|\.\.\.|Unknown|undefined|null)\s*$")
+    r"^\s*(?:[-\u2013\u2014_=*\u2022]+|\.\.\.|Unknown|undefined|null"
+    r"|(?i:Your browser does not support the (?:audio|video) tag\.?))\s*$")
 # A page-bottom footnote list flattened into the body flow. Three shapes in
 # this corpus: "1- (1) body" (Calibre/Noor), "1- 1) body" (closing-paren
 # style, e.g. ayn-al-hayat) and "1- 1. body" (dot style, e.g.

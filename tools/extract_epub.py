@@ -32,7 +32,12 @@ from lxml import html as lhtml
 # ---------------------------------------------------------------- constants
 
 HEADING_TAGS = {f"h{i}" for i in range(1, 7)}
-SKIP_TAGS = {"script", "style", "head", "meta", "link", "title", "noscript"}
+# HTML5 media elements carry only a fallback sentence ("Your browser does not
+# support the audio tag.") plus a player URL — neither is book text. Skipping
+# the whole subtree also keeps their fallback strings out of the body and out
+# of qa_source's lost-text accounting.
+SKIP_TAGS = {"script", "style", "head", "meta", "link", "title", "noscript",
+             "audio", "video", "source", "track"}
 # Synthetic TOC/heading placeholders produced by Noor/Calibre conversions.
 # Never a chapter title and never a heading — see BlockBuilder._handle.
 DUMMY_HEADINGS = {"اشاره", "اشارة", "اشارة ", "اشاره "}
@@ -335,6 +340,8 @@ def visible_text(body, skip_ids: set[str]) -> str:
                 pass
             elif (c.get("id") or c.get("name")) in skip_ids:
                 pass
+            elif c.tag.lower() in SKIP_TAGS:
+                pass
             else:
                 parts.append(walk(c))
             parts.append(c.tail or "")
@@ -370,7 +377,9 @@ class BlockBuilder:
                 continue
             t = c.tag.lower()
             cls = c.get("class") or ""
-            if t == "br":
+            if t in SKIP_TAGS:
+                pass
+            elif t == "br":
                 parts.append("\n")
             elif t == "a" and NOTE_LINK_CLASS in cls:
                 digits = re.sub(r"\D", "", c.text or "")
