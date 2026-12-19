@@ -237,9 +237,12 @@ def main() -> int:
     ap.add_argument("--repo", required=True)
     ap.add_argument("--lang")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--force-unfreeze", action="store_true",
+                    help="allow overwriting a source_frozen canonical book")
     a = ap.parse_args()
 
     repo = pathlib.Path(a.repo)
+    bookio.freeze_guard(repo, "reflow", a.force_unfreeze)
     lang = a.lang or (bookio.available_langs(repo) or [None])[0]
     book = bookio.load_book(repo, lang)
     merges, suspects = plan(book)

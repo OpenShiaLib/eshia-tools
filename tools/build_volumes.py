@@ -282,7 +282,15 @@ def process(repo: Path, dry: bool, no_upload: bool, force: bool = False) -> str:
     slug = book.get("slug") or repo.name
     ok, why = in_scope(repo, lang, book)
     if not ok:
-        return f"  skip {repo.name}: {why}"
+        existing_zip = repo / "release" / f"{slug}-{lang}-volumes.zip"
+        # A book that already ships a volumes.zip deliverable stays in that
+        # form even if the size thresholds no longer trigger (content may
+        # have been cleaned, or the old single PDF deleted): --force must
+        # rebuild the ZIP from the current canonical content.
+        if force and existing_zip.exists():
+            print(f"  {repo.name}: force-rebuilding existing ZIP ({why})")
+        else:
+            return f"  skip {repo.name}: {why}"
 
     # resumable: a restart must not rebuild 111 volumes from scratch.
     # --force rebuilds even when a ZIP is already on the release (used when

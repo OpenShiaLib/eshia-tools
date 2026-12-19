@@ -178,7 +178,9 @@ def clean_text(t: str) -> tuple[str, list[str]]:
     return t, ledger
 
 
-def process(repo: Path, lang: str, dry_run: bool) -> int:
+def process(repo: Path, lang: str, dry_run: bool,
+            force_unfreeze: bool = False) -> int:
+    bookio.freeze_guard(repo, "preprocess", force_unfreeze)
     try:
         book = bookio.load_book(repo, lang)
     except bookio.BookError as exc:
@@ -435,6 +437,8 @@ def main() -> None:
     ap.add_argument("--repo", required=True)
     ap.add_argument("--lang", default=None)
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--force-unfreeze", action="store_true",
+                    help="allow overwriting a source_frozen canonical book")
     a = ap.parse_args()
     repo = Path(a.repo)
     lang = a.lang
@@ -442,7 +446,8 @@ def main() -> None:
         yml = (repo / "book.yml").read_text(encoding="utf-8")
         m = re.search(r'^language:\s*"?([a-zA-Z-]+)"?\s*$', yml, re.M)
         lang = (m.group(1) if m else "ar").lower()
-    sys.exit(process(repo, lang, a.dry_run))
+    sys.exit(process(repo, lang, a.dry_run,
+                     force_unfreeze=a.force_unfreeze))
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@
   python3 tools/pipeline.py status [--repo <r>]     # where does a book stand?
   python3 tools/pipeline.py qa --repo <r>           # source QA (blocking findings)
   python3 tools/pipeline.py publish --repo <r>      # source -> published (gate)
+  python3 tools/pipeline.py verify [--repo <r>]     # canonical freeze verify
 
 The order is fixed and is the whole point of this file:
 
@@ -27,6 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bookio  # noqa: E402
+import canonical_verify  # noqa: E402
 
 TOOLS = Path(__file__).resolve().parent
 ORG = TOOLS.parent
@@ -202,14 +204,44 @@ def cmd_publish(repo: Path) -> int:
     return 0
 
 
+def cmd_verify(repo_arg: str | None) -> int:
+    """Validate frozen canonical content/ directly (no EPUB re-parsing)."""
+    repos = ([Path(repo_arg)] if repo_arg else sorted(
+        p for p in BOOKS.iterdir() if p.is_dir() and (p / "book.yml").exists()))
+    if not repos:
+        print("no book repositories found")
+        return 1
+    ok = bad = warn_total = 0
+    for repo in repos:
+        r = canonical_verify.verify_book(repo)
+        print(canonical_verify.format_result(r))
+        for e in r["errors"][:20]:
+            print(f"       x {e}")
+        if r["errors"]:
+            bad += 1
+        else:
+            ok += 1
+        if r["warnings"]:
+            warn_total += len(r["warnings"])
+            if repo_arg:
+                for w in r["warnings"][:8]:
+                    print(f"       ! {w}")
+    if len(repos) > 1:
+        print(f"\n  verified {len(repos)} books: {ok} passed, {bad} failed "
+              f"(0 blocking errors required; warnings={warn_total})")
+    return 0 if bad == 0 else 1
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("command", choices=["status", "qa", "publish"])
+    ap.add_argument("command", choices=["status", "qa", "publish", "verify"])
     ap.add_argument("--repo", help="path to one book repo")
     a = ap.parse_args()
 
     if a.command == "status":
         sys.exit(cmd_status(a.repo))
+    if a.command == "verify":
+        sys.exit(cmd_verify(a.repo))
     if not a.repo:
         ap.error("--repo is required for qa/publish")
     repo = Path(a.repo)

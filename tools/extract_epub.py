@@ -521,7 +521,9 @@ class BlockBuilder:
 
 # ---------------------------------------------------------------- main pass
 
-def extract_repo(repo: Path, lang: str | None = None, verbose: bool = True):
+def extract_repo(repo: Path, lang: str | None = None, verbose: bool = True,
+                 force_unfreeze: bool = False):
+    bookio.freeze_guard(repo, "extract_epub", force_unfreeze)
     bookyml = (repo / "book.yml").read_text(encoding="utf-8")
     slug = read_yml_scalar(bookyml, "slug") or repo.name
     source_lang = read_yml_scalar(bookyml, "language") or "ar"
@@ -765,8 +767,11 @@ def main():
     ap.add_argument("--repo", required=True, help="path to a book repo")
     ap.add_argument("--lang", default=None,
                     help="output language (default: source language)")
+    ap.add_argument("--force-unfreeze", action="store_true",
+                    help="allow overwriting a source_frozen canonical book")
     args = ap.parse_args()
-    extract_repo(Path(args.repo), args.lang)
+    extract_repo(Path(args.repo), args.lang,
+                 force_unfreeze=args.force_unfreeze)
 
 
 if __name__ == "__main__":

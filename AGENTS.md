@@ -166,6 +166,35 @@ locales/         # ترجمه‌ها (۱۰ زبان برتر) — همیشه ک�
 
 نکته: وب و PDF از **یک منبع واحد** (`content/`) تولید می‌شوند تا بازنویسی گسترده لازم نشود.
 
+## پس از انجماد / Post-freeze canonical edits (`canonical-v1`)
+
+همهٔ ۵۰ کتاب با `source_frozen: true` و `canonical_baseline: "canonical-v1"`
+منجمد شده‌اند. از این پس **`content/<lang>/` منبعِ رسمی و قابلِ ویرایش است**؛
+`source/*.epub` فقط شاهدِ خواندنی و دست‌نخورده در آرشیو می‌ماند.
+
+- `extract_epub.py`، `preprocess.py` و `reflow.py` روی کتابِ منجمد **اجرا
+  نمی‌شوند و با خطا خارج می‌شوند**؛ مگر با پرچم صریح `--force-unfreeze` که
+  فقط برای بازسازیِ آگاهانهٔ کل متن از EPUB است (ویرایش‌های کانونیک و
+  ترجمه‌ها را باطل می‌کند).
+- اعتبارسنجیِ سریع و بدون تجزیهٔ دوبارهٔ EPUB/بازچینش:
+  `python3 tools/pipeline.py verify --repo <r>` (بدون `--repo` همهٔ ۵۰ کتاب).
+  این ابزار `bookio.load_book()` و totalsِ manifest، طرح‌وارهٔ `SCHEMA.md`،
+  یکپارچگیِ پاورقی‌ها، مُهر `arabic-preset-v1` در `.ctx` و تطابق
+  `canonical_fingerprint` با `bookio.fingerprint` را می‌سنجد.
+- **چرخهٔ استاندارد ویرایش پس از انجماد:**
+
+```
+edit content/<lang>/ via tools/bookio.py
+  -> python3 tools/pipeline.py verify --repo <r>
+  -> build_pdf.py (یا build_volumes.py) + build_epub.py + build_site.py
+  -> python3 tools/publish_exports.py --repo <r>
+```
+
+پس از ویرایشِ عمدی متن، `canonical_fingerprint` در `book.yml` را با
+`bookio.fingerprint(repo, lang)` همگام کنید (وگرنه `verify` اختلاف با
+نقطهٔ مرجعِ `canonical-v1` را blocking گزارش می‌کند) و سپس خروجی‌ها را
+بازسازی کنید؛ متن هرگز با ابزارهای استخراج بازنویسی نمی‌شود.
+
 ## گسترش / Rollout — اول پایداری، بعد اجرا
 
 **اجرا روی همهٔ مخازن ممنوع است تا پایپ‌لاین پایدار نشده باشد.**

@@ -58,6 +58,52 @@ class BookError(RuntimeError):
     pass
 
 
+def book_yml_value(repo: Path, key: str) -> str | None:
+    """Read one top-level scalar from book.yml without a YAML dependency."""
+    try:
+        text = (Path(repo) / "book.yml").read_text(encoding="utf-8")
+    except OSError:
+        return None
+    for line in text.splitlines():
+        if line.startswith(f"{key}:"):
+            value = line.split(":", 1)[1].strip()
+            if value and value[0] in ("'", '"'):
+                q = value[0]
+                end = value.find(q, 1)
+                return value[1:end] if end > 0 else value[1:]
+            return value.split(" #", 1)[0].strip()
+    return None
+
+
+def source_frozen(repo: Path) -> bool:
+    """True when book.yml declares the canonical content frozen."""
+    return (book_yml_value(repo, "source_frozen") or "").lower() in (
+        "true", "yes", "1", "on")
+
+
+def freeze_guard(repo: Path, tool: str, force_unfreeze: bool = False) -> None:
+    """Refuse destructive source-rebuild tools on a frozen canonical book.
+
+    Once a book is frozen (book.yml `source_frozen: true`), content/<lang>/
+    is the authoritative source. Re-running extraction/preprocess/reflow
+    would overwrite canonical edits and invalidate every translation built
+    against those block indices. The raw source/*.epub stays archived; an
+    explicit `--force-unfreeze` is the only way past this guard.
+    """
+    if force_unfreeze or not source_frozen(repo):
+        return
+    lang = book_yml_value(repo, "language") or "source"
+    baseline = book_yml_value(repo, "canonical_baseline") or "frozen"
+    raise SystemExit(
+        f"[{tool}] REFUSED: {Path(repo).name} has `source_frozen: true` in "
+        f"book.yml ({baseline}).\n"
+        f"          content/{lang}/ is the frozen canonical source; "
+        f"re-running {tool} would overwrite canonical edits and invalidate "
+        f"translations.\n"
+        f"          The archival source/*.epub is left untouched. Pass "
+        f"`--force-unfreeze` only if you really intend to rebuild from it.")
+
+
 def lang_dir(repo: Path, lang: str) -> Path:
     """Where a language is WRITTEN — always the working tree."""
     return Path(repo) / "content" / lang
