@@ -21,3 +21,9 @@ __pycache__/
 .volumes_rebuild_done
 .volumes_rebuild_logs/
 .volumes_rebuild_run.log
+# contenthr rollout pass state (resumable; not part of the archive)
+.contenthr_rollout.json
+.contenthr_rollout_run.log
+# final polish pass state (resumable; not part of the archive)
+.final_polish_rollout.json
+.final_polish_rollout_run.log

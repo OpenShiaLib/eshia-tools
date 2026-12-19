@@ -404,6 +404,12 @@ def build(repo: Path, *, serve: bool = False, skip_install: bool = False,
 
     env = dict(os.environ)
     env["ESHIA_REPO"] = str(repo.resolve())
+    # Starlight emits every chapter plus placeholder pages for the untranslated
+    # locales (bahar-al-anvar: 1991 x 10 = ~20k pages); Node's default ~1.5GB
+    # old-space heap OOMs on that. Give it a larger heap by default.
+    if "--max-old-space-size" not in env.get("NODE_OPTIONS", ""):
+        env["NODE_OPTIONS"] = (env.get("NODE_OPTIONS", "")
+                               + " --max-old-space-size=3072").strip()
     print(f"[site] build: npm run build (engine={engine})")
     res = subprocess.run(["npm", "run", "build"], cwd=site, env=env,
                          capture_output=True, text=True)

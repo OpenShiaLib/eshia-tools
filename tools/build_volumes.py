@@ -25,9 +25,11 @@ generate-docs.mjs).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import shutil
 import subprocess
+import tempfile
 import time
 import sys
 import zipfile
@@ -49,14 +51,81 @@ PDF_MIN = 15 * 1024 * 1024
 EPUB_MIN = 10 * 1024 * 1024
 
 
-def gh(args: list[str], check: bool = True) -> subprocess.CompletedProcess:
+def gh(args: list[str], check: bool = True,
+       timeout: int = 180) -> subprocess.CompletedProcess:
     env = dict(os.environ)
     env["GH_CONFIG_DIR"] = str(GH_CONFIG)
-    p = subprocess.run(["gh", *args], capture_output=True, text=True, env=env)
+    try:
+        p = subprocess.run(["gh", *args], capture_output=True, text=True,
+                           env=env, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        p = subprocess.CompletedProcess(
+            ["gh", *args], 124, "", f"gh {' '.join(args[:2])} timed out")
     if check and p.returncode != 0:
         raise RuntimeError(f"gh {args[0]} {args[1] if len(args) > 1 else ''}: "
                            f"{(p.stderr or p.stdout).strip()[:300]}")
     return p
+
+
+def _gh_token() -> str:
+    p = gh(["auth", "token"], check=False, timeout=60)
+    tok = (p.stdout or "").strip()
+    if not tok:
+        raise RuntimeError("gh auth token unavailable")
+    return tok
+
+
+def _curl_upload(release_id: str, slug: str, path: Path, asset: str,
+                 max_time: int = 7200) -> tuple[bool, str]:
+    """Upload a release asset with curl.
+
+    gh's release uploader has no transfer timeout: on this flaky link a
+    stalled body can hang for hours. curl gets explicit connect/max-time
+    caps and aborts a transfer whose throughput stays under 1 KB/s for two
+    minutes (--speed-limit/--speed-time), so the retry loop can act.
+    """
+    tok = _gh_token()
+    url = (f"https://uploads.github.com/repos/{ACCOUNT}/{slug}"
+           f"/releases/{release_id}/assets?name={asset}")
+    with tempfile.NamedTemporaryFile(delete=False) as tf:
+        resp_path = tf.name
+    cmd = [
+        "curl", "-sS", "-L",
+        "--connect-timeout", "45",
+        "--max-time", str(max_time),
+        "--speed-limit", "1024", "--speed-time", "120",
+        "-X", "POST",
+        "-H", f"Authorization: Bearer {tok}",
+        "-H", "Accept: application/vnd.github+json",
+        "-H", "X-GitHub-Api-Version: 2022-11-28",
+        "-H", "Content-Type: application/zip",
+        "--data-binary", f"@{path}",
+        "-o", resp_path,
+        "-w", "%{http_code} %{size_upload} %{speed_upload}",
+        url,
+    ]
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True,
+                           timeout=max_time + 120)
+        parts = (p.stdout or "").strip().split()
+        code = parts[0] if parts else "000"
+        speed = parts[2] if len(parts) >= 3 else "?"
+        try:
+            body = Path(resp_path).read_text(encoding="utf-8",
+                                             errors="replace")[:300]
+        except OSError:
+            body = ""
+        if p.returncode == 0 and code in ("200", "201"):
+            return True, f"HTTP {code} speed={speed} B/s"
+        err = (p.stderr or body or "").strip().replace("\n", " ")[:220]
+        return False, f"rc={p.returncode} HTTP {code} {err}"
+    except subprocess.TimeoutExpired:
+        return False, f"curl killed after {max_time}s"
+    finally:
+        try:
+            Path(resp_path).unlink()
+        except OSError:
+            pass
 
 
 def volumes_of(book: dict) -> dict:
@@ -113,29 +182,50 @@ def make_zip(staging: Path, dest: Path) -> Path:
         dest.unlink()
     with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(staging.iterdir()):
+            # per-volume resume markers and the fingerprint are not payload
+            if f.suffix not in (".epub", ".pdf"):
+                continue
             z.write(f, arcname=f.name)
     return dest
+
+
+def build_key(repo: Path, lang: str) -> str:
+    """Fingerprint of the content + the code that builds it.
+
+    A resumed or repeated --force invocation can skip rebuilding when the
+    ZIP on disk was already produced from this exact content and toolchain;
+    any content edit or builder change alters the key and forces a rebuild.
+    """
+    h = hashlib.sha256()
+    h.update(bookio.fingerprint(repo, lang).encode("utf-8"))
+    for name in ("build_pdf.py", "build_epub.py", "fonts.py"):
+        f = Path(__file__).with_name(name)
+        h.update(f.read_bytes())
+    return h.hexdigest()
 
 
 def publish(repo: Path, slug: str, lang: str, zip_path: Path) -> None:
     """The ZIP replaces the single-file assets (AGENTS.md rule 12).
 
-    Retries inside: this network drops DNS and stalls large uploads
-    (HTTP 408), and a failed `release view` used to make us try `release
-    create` and die on 422 "tag_name already exists" — which is not a
-    failure at all, the release is simply already there.
+    Uploads go through curl with connect/stall limits; a dead connection
+    must fail fast and retry, not hang forever inside gh. Progress lives in
+    the local ZIP: each retry reuses the same file and checks whether a
+    previous attempt already landed it intact on the release.
     """
     asset = f"{slug}-{lang}-volumes.zip"
     staged = zip_path.parent / asset
     if staged != zip_path:
         shutil.move(str(zip_path), staged)
-
+    size = staged.stat().st_size
     repo_arg = f"{ACCOUNT}/{slug}"
     last = ""
-    for attempt in range(1, 7):
+    for attempt in range(1, 13):
         try:
-            if gh(["release", "view", TAG, "--repo", repo_arg],
-                  check=False).returncode != 0:
+            p = gh(["release", "view", TAG, "--repo", repo_arg,
+                    "--json", "databaseId", "--jq", ".databaseId"],
+                   check=False)
+            rel_id = (p.stdout or "").strip()
+            if p.returncode != 0 or not rel_id:
                 p = gh(["release", "create", TAG, "--repo", repo_arg,
                         "--title", "Latest exports",
                         "--notes",
@@ -146,23 +236,41 @@ def publish(repo: Path, slug: str, lang: str, zip_path: Path) -> None:
                 if p.returncode != 0 and "already exists" not in (
                         (p.stderr or "") + (p.stdout or "")):
                     raise RuntimeError((p.stderr or p.stdout).strip()[:200])
-            # the single-file assets are what this replaces. --repo is a
-            # FLAG: `delete-asset` takes exactly <tag> <asset-name>, so the
-            # old positional owner/name made gh fail on arity — silently,
-            # because of check=False — and every oversized single file
-            # stayed on the release forever.
-            for dead in (f"{slug}-{lang}.epub", f"{slug}-{lang}.pdf"):
+                p = gh(["release", "view", TAG, "--repo", repo_arg,
+                        "--json", "databaseId", "--jq", ".databaseId"],
+                       check=False)
+                rel_id = (p.stdout or "").strip()
+                if not rel_id:
+                    raise RuntimeError("release id unavailable")
+
+            # has an earlier attempt already landed the complete asset?
+            q = gh(["release", "view", TAG, "--repo", repo_arg,
+                    "--json", "assets", "--jq",
+                    f'.assets[] | select(.name=="{asset}") | .size'],
+                   check=False)
+            remote_sizes = [x.strip() for x in (q.stdout or "").splitlines()
+                            if x.strip().isdigit()]
+            if remote_sizes and int(remote_sizes[-1]) == size:
+                print(f"       already published {asset} ({size/1048576:.1f} MB)")
+                return
+
+            # the single-file assets are what this replaces; the old ZIP (if
+            # any) is removed so the new one can take the stable name
+            for dead in (f"{slug}-{lang}.epub", f"{slug}-{lang}.pdf",
+                         asset):
                 gh(["release", "delete-asset", TAG, dead,
                     "--repo", repo_arg, "--yes"], check=False)
-            gh(["release", "upload", TAG, "--repo", repo_arg,
-                str(staged), "--clobber"])
-            print(f"       published {asset} "
-                  f"({staged.stat().st_size/1048576:.1f} MB)")
-            return
+
+            ok, msg = _curl_upload(rel_id, slug, staged, asset)
+            if ok:
+                print(f"       published {asset} "
+                      f"({size/1048576:.1f} MB, {msg})")
+                return
+            raise RuntimeError(msg)
         except RuntimeError as exc:
             last = str(exc)
-            print(f"       attempt {attempt}: {last[:110]}")
-            time.sleep(min(60, 10 * attempt))
+            print(f"       attempt {attempt}: {last[:150]}")
+            time.sleep(min(120, 15 * attempt))
     raise RuntimeError(last)
 
 
@@ -195,16 +303,42 @@ def process(repo: Path, dry: bool, no_upload: bool, force: bool = False) -> str:
               f"(blocks {min(sizes.values())}–{max(sizes.values())})")
         return ""
 
+    zip_path = repo / "release" / f"{slug}-{lang}-volumes.zip"
+    stamp_path = repo / "release" / f"{slug}-{lang}-volumes.stamp"
+    key = build_key(repo, lang)
+    if (zip_path.exists() and stamp_path.exists()
+            and stamp_path.read_text(encoding="utf-8").strip() == key):
+        print(f"       {repo.name}: volumes.zip already built for this "
+              "content/toolchain — reusing it")
+        return ""
+
     staging = repo / "release" / "_staging"
     if staging.exists():
-        shutil.rmtree(staging)
-    staging.mkdir(parents=True, exist_ok=True)
+        fp_file = staging / "FINGERPRINT"
+        try:
+            old_key = fp_file.read_text(encoding="utf-8").strip()
+        except OSError:
+            old_key = ""
+        if old_key != key:
+            shutil.rmtree(staging)
+            staging.mkdir(parents=True, exist_ok=True)
+            fp_file.write_text(key, encoding="utf-8")
+    else:
+        staging.mkdir(parents=True, exist_ok=True)
+        (staging / "FINGERPRINT").write_text(key, encoding="utf-8")
+
     for vol, chapters in sorted(vols.items()):
+        marker = staging / f"vol-{vol:03d}.done"
+        if marker.exists():
+            print(f"       vol {vol:03d} already built — resuming")
+            continue
         build_volume(repo, lang, slug, vol, chapters, staging)
+        marker.write_text("ok", encoding="utf-8")
 
     n_epub = len(list(staging.glob("*.epub")))
     n_pdf = len(list(staging.glob("*.pdf")))
-    zip_path = make_zip(staging, repo / "release" / f"{slug}-{lang}-volumes.zip")
+    zip_path = make_zip(staging, zip_path)
+    stamp_path.write_text(key, encoding="utf-8")
     print(f"       {n_epub} EPUB + {n_pdf} PDF -> "
           f"{zip_path.name} ({zip_path.stat().st_size/1048576:.1f} MB)")
     if not dry and not no_upload:
@@ -217,6 +351,25 @@ def process(repo: Path, dry: bool, no_upload: bool, force: bool = False) -> str:
     return ""
 
 
+def upload_only(repo: Path) -> str:
+    """Upload an already-built volumes.zip without rebuilding anything."""
+    lang = lang_branch.source_lang(repo)
+    if not bookio.has_book(repo, lang):
+        return f"  skip {repo.name}: no {lang} content"
+    book = bookio.load_book(repo, lang)
+    slug = book.get("slug") or repo.name
+    zip_path = repo / "release" / f"{slug}-{lang}-volumes.zip"
+    if not zip_path.exists():
+        print(f"  {repo.name}: no local {zip_path.name} to upload")
+        return "UPLOAD_FAILED"
+    try:
+        publish(repo, slug, lang, zip_path)
+    except RuntimeError as exc:
+        print(f"       UPLOAD FAILED: {exc}")
+        return "UPLOAD_FAILED"
+    return ""
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--repo")
@@ -225,6 +378,8 @@ def main() -> int:
     ap.add_argument("--no-upload", action="store_true")
     ap.add_argument("--force", action="store_true",
                     help="rebuild even if volumes.zip is already published")
+    ap.add_argument("--upload-only", action="store_true",
+                    help="upload the existing local volumes.zip, no rebuild")
     a = ap.parse_args()
 
     if a.all:
@@ -236,7 +391,10 @@ def main() -> int:
 
     failed = []
     for repo in repos:
-        res = process(repo, a.dry_run, a.no_upload, force=a.force)
+        if a.upload_only:
+            res = upload_only(repo)
+        else:
+            res = process(repo, a.dry_run, a.no_upload, force=a.force)
         if res:
             print(res)
             if res.startswith("UPLOAD_FAILED"):
