@@ -63,14 +63,22 @@ NOTICE = {
     "ur": ("یہ متن صرف تحقیقی حوالے کے طور پر شائع کیا گیا ہے، اس کے مندرجات "
            "پر کوئی فیصلہ کیے بغیر۔ اشاعت کا مطلب تائید، سفارش یا ایمان و عمل "
            "کی دعوت نہیں۔"),
+    "ja": ("本テキストは研究上の参考資料としてのみ公開されており、その内容について"
+           "何ら判断を加えるものではありません。公開は承認、推奨、信仰や行動への"
+           "勧誘を意味しません。"),
+    "id": ("Teks ini diterbitkan semata-mata sebagai rujukan penelitian, tanpa "
+           "penilaian atas isinya. Penerbitan bukanlah pengesahan, rekomendasi, "
+           "atau ajakan untuk percaya maupun bertindak."),
 }
 NOTES_LABEL = {"ar": "الحواشي", "fa": "حواشی", "ur": "حواشی",
                "en": "Notes", "fr": "Notes", "es": "Notas", "pt": "Notas",
-               "ru": "Примечания", "zh": "注释", "hi": "टिप्पणियाँ"}
+               "ru": "Примечания", "zh": "注释", "hi": "टिप्पणियाँ",
+               "ja": "注記", "id": "Catatan"}
 TOC_LABEL = {"ar": "فهرس المحتويات", "fa": "فهرست مطالب",
              "ur": "فہرست مضامین", "en": "Contents",
              "fr": "Table des matières", "es": "Índice", "pt": "Sumário",
-             "ru": "Содержание", "zh": "目录", "hi": "विषय-सूची"}
+             "ru": "Содержание", "zh": "目录", "hi": "विषय-सूची",
+             "ja": "目次", "id": "Daftar Isi"}
 
 CSS = """@charset "utf-8";
 body { font-family: serif; line-height: 1.7; margin: 0 5%; text-align: justify; }
@@ -80,8 +88,11 @@ html[lang="ar"] body, html[lang="fa"] body, html[lang="ur"] body {
 html[lang="hi"] body { font-family: "Noto Serif Devanagari", "Noto Serif", serif; }
 html[lang="zh"] body { font-family: "Noto Serif SC", "Noto Serif", serif; }
 html[lang="ru"] body, html[lang="en"] body, html[lang="fr"] body,
-html[lang="es"] body, html[lang="pt"] body {
+html[lang="es"] body, html[lang="pt"] body, html[lang="id"] body {
   font-family: "Noto Serif", serif;
+}
+html[lang="ja"] body {
+  font-family: "Noto Serif JP", "Noto Serif", serif;
 }
 h1 { font-size: 1.4em; text-align: center; margin: 1.2em 0 0.6em; }
 h2 { font-size: 1.1em; margin: 1.4em 0 0.5em; }

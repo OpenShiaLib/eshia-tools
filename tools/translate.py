@@ -39,7 +39,7 @@ TRANSLATABLE = {"p", "h"}   # page/hr/image blocks pass through untouched
 
 # languages written in Latin (or other non-Arabic) script: leftover Arabic
 # in the output is a red flag worth reporting
-NON_ARABIC_SCRIPT = {"en", "fr", "es", "pt", "ru", "zh", "hi"}
+NON_ARABIC_SCRIPT = {"en", "fr", "es", "pt", "ru", "zh", "hi", "ja", "id"}
 
 SYSTEM_TEMPLATE = """You are a senior translator of classical Islamic \
 scholarship (Shi'i hadith, fiqh and kalaam prose) from {src} into {target}.
@@ -231,6 +231,17 @@ def expected_list(expected: set[int]) -> list[int]:
 
 ARABIC_RE = re.compile("[\u0600-\u06FF]")
 DIGIT_RE = re.compile(r"\d+")
+# CJK/Japanese input may emit full-width parentheses and digits; normalise
+# them to ASCII so verse markers `(1)` match the source exactly.
+_FW_MARKER_TABLE = str.maketrans("０１２３４５６７８９（）", "0123456789()")
+
+
+def normalize_fullwidth_markers(s: str) -> str:
+    s = (s or "").translate(_FW_MARKER_TABLE)
+    return re.sub(r"\(\s*(\d{1,3})\s*\)",
+                  lambda m: f"({int(m.group(1))})", s)
+
+
 # Footnote reference markers only: (1), (2) … Honorifics are parenthesised
 # too but never numeric, so this pattern cannot be confused with them.
 # A target may complete an unclosed source marker (one source occurrence is
@@ -775,6 +786,13 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
                                # choice: retry it, never substitute another
                                strict=model is not None)
                 parsed = parse_response(res.text, expected)
+                if lang in ("ja", "zh", "id"):
+                    for val in parsed.values():
+                        if isinstance(val.get("t"), str):
+                            val["t"] = normalize_fullwidth_markers(val["t"])
+                        for fn in val.get("f") or []:
+                            if isinstance(fn, dict) and isinstance(fn.get("t"), str):
+                                fn["t"] = normalize_fullwidth_markers(fn["t"])
                 missing = expected - set(parsed)
                 if missing:
                     raise ValueError(f"missing indices {sorted(missing)[:5]}")

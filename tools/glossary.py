@@ -33,7 +33,7 @@ from aiclient import STRONG_MODEL, generate  # noqa: E402
 
 ORG = Path("/home/seyal/Eshia")
 GLOBAL = ORG / "glossary" / "global.yml"
-LANGS = ["en", "fa", "ar", "fr", "es", "pt", "ru", "zh", "hi", "ur"]
+LANGS = ["en", "fa", "ar", "fr", "es", "pt", "ru", "zh", "hi", "ur", "ja", "id"]
 
 
 # ------------------------------------------------------------------ load
@@ -159,7 +159,7 @@ def validate(repo: Path) -> int:
         for p in problems:
             print(f"  - {p}")
         return 1
-    print("OK: all terms have all 10 target languages")
+    print(f"OK: all terms have all {len(LANGS)} target languages")
     return 0
 
 

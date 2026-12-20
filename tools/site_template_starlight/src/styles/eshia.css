@@ -108,6 +108,10 @@ html[lang='en'] .sl-markdown-content,
 html[lang='fr'] .sl-markdown-content,
 html[lang='es'] .sl-markdown-content,
 html[lang='pt'] .sl-markdown-content,
-html[lang='ru'] .sl-markdown-content {
+html[lang='ru'] .sl-markdown-content,
+html[lang='id'] .sl-markdown-content {
   font-family: 'Noto Serif', serif;
+}
+html[lang='ja'] .sl-markdown-content {
+  font-family: 'Noto Serif JP', 'Noto Serif', serif;
 }

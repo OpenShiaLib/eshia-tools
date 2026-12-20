@@ -43,7 +43,7 @@ SKIP = {"node_modules", "dist", ".astro", ".git"}
 LANG_LABELS = {
     "ar": "العربية", "fa": "فارسی", "en": "English", "fr": "Français",
     "es": "Español", "pt": "Português", "ru": "Русский", "zh": "中文",
-    "hi": "हिन्दी", "ur": "اردو",
+    "hi": "हिन्दी", "ur": "اردو", "ja": "日本語", "id": "Bahasa Indonesia",
 }
 
 # Reader-facing labels for all 10 languages. The Starlight template carries
@@ -77,14 +77,22 @@ NOTICE = {
     "ur": ("یہ متن صرف تحقیقی حوالے کے طور پر شائع کیا گیا ہے، اس کے مندرجات "
            "پر کوئی فیصلہ کیے بغیر۔ اشاعت کا مطلب تائید، سفارش یا ایمان و عمل "
            "کی دعوت نہیں۔"),
+    "ja": ("本テキストは研究上の参考資料としてのみ公開されており、その内容について"
+           "何ら判断を加えるものではありません。公開は承認、推奨、信仰や行動への"
+           "勧誘を意味しません。"),
+    "id": ("Teks ini diterbitkan semata-mata sebagai rujukan penelitian, tanpa "
+           "penilaian atas isinya. Penerbitan bukanlah pengesahan, rekomendasi, "
+           "atau ajakan untuk percaya maupun bertindak."),
 }
 NOTES_LABEL = {"ar": "الحواشي", "fa": "حواشی", "ur": "حواشی",
                "en": "Notes", "fr": "Notes", "es": "Notas", "pt": "Notas",
-               "ru": "Примечания", "zh": "注释", "hi": "टिप्पणियाँ"}
+               "ru": "Примечания", "zh": "注释", "hi": "टिप्पणियाँ",
+               "ja": "注記", "id": "Catatan"}
 TOC_LABEL = {"ar": "فهرس المحتويات", "fa": "فهرست مطالب",
              "ur": "فہرست مضامین", "en": "Contents",
              "fr": "Table des matières", "es": "Índice", "pt": "Sumário",
-             "ru": "Содержание", "zh": "目录", "hi": "विषय-सूची"}
+             "ru": "Содержание", "zh": "目录", "hi": "विषय-सूची",
+             "ja": "目次", "id": "Daftar Isi"}
 
 
 def sync_template(dest: Path, template: Path) -> None:
@@ -240,6 +248,7 @@ FONT_FACE = {
     "NotoSerif.ttf": ("Noto Serif", "100 900"),
     "NotoSerifDevanagari.ttf": ("Noto Serif Devanagari", "100 900"),
     "NotoSerifSC.ttf": ("Noto Serif SC", "200 900"),
+    "NotoSerifJP.ttf": ("Noto Serif JP", "200 900"),
 }
 
 
@@ -322,7 +331,7 @@ FOOTNOTE_LABEL = {
     "ar": "الحواشي", "fa": "پاورقی‌ها", "ur": "حاشیہ",
     "en": "Footnotes", "fr": "Notes de bas de page", "es": "Notas al pie",
     "pt": "Notas de rodapé", "zh": "脚注", "hi": "पादलेख",
-    "ru": "Сноски",
+    "ru": "Сноски", "ja": "注記", "id": "Catatan kaki",
 }
 
 

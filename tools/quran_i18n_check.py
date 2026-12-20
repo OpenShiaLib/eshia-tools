@@ -21,7 +21,7 @@ import bookio  # noqa: E402
 import translate as T  # noqa: E402
 
 REPO = Path("/home/seyal/Eshia-books/quran-karim")
-LANGS = ["ar", "en", "fa", "fr", "es", "pt", "ru", "zh", "hi", "ur"]
+LANGS = ["ar", "en", "fa", "fr", "es", "pt", "ru", "zh", "hi", "ur", "ja", "id"]
 MARK = re.compile(r"\((\d{1,3})(?:\)|(?=\s|$))")
 DIGITS = re.compile(r"\d+")
 NUM_TITLE = re.compile(r"^\s*(\d+)\s*[.．]")
@@ -82,7 +82,7 @@ def main() -> int:
         print("\nPROBLEMS:")
         for p in problems[:60]:
             print("  -", p)
-    print(f"\n  languages loaded: {len(out)}/10; problem count: {len(problems)}")
+    print(f"\n  languages loaded: {len(out)}/12; problem count: {len(problems)}")
     Path("/tmp/opencode/quran_i18n_check.json").write_text(
         json.dumps({"rows": out, "problems": problems}, ensure_ascii=False,
                    indent=2), encoding="utf-8")

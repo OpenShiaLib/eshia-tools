@@ -154,6 +154,30 @@ const UI = {
     notYet: 'यह भाषा अभी अनूदित नहीं हुई है।',
     readOriginal: 'मूल पाठ पढ़ें',
   },
+  ja: {
+    chapters: (n) => `${n} 章`,
+    pages: (n) => `${n} 印刷ページ`,
+    notes: (n) => `${n} 注`,
+    dlEpub: 'EPUBをダウンロード', dlPdf: 'PDFをダウンロード',
+    dlVolumes: '全巻をダウンロード（ZIP）',
+    fullToc: (n) => `全目次（${n} 章）`,
+    notice: '本テキストは研究上の参考資料としてのみ公開されており、その内容について何ら判断を加えるものではありません。公開は承認、推奨、信仰や行動への勧誘を意味しません。',
+    read: '章を読む',
+    notYet: 'この言語はまだ翻訳されていません。',
+    readOriginal: '原文を読む',
+  },
+  id: {
+    chapters: (n) => `${n} bab`,
+    pages: (n) => `${n} halaman cetak`,
+    notes: (n) => `${n} catatan`,
+    dlEpub: 'Unduh EPUB', dlPdf: 'Unduh PDF',
+    dlVolumes: 'Unduh semua volume (ZIP)',
+    fullToc: (n) => `Daftar isi lengkap (${n} bab)`,
+    notice: 'Teks ini diterbitkan semata-mata sebagai rujukan penelitian, tanpa penilaian atas isinya. Penerbitan bukanlah pengesahan, rekomendasi, atau ajakan untuk percaya maupun bertindak.',
+    read: 'Baca bab',
+    notYet: 'Bahasa ini belum diterjemahkan.',
+    readOriginal: 'Baca teks asli',
+  },
   en: {
     chapters: (n) => `${n} chapters`,
     pages: (n) => `${n} print pages`,
@@ -608,6 +632,46 @@ description: "اشاعت تائید نہیں۔"
 تفسیر اور استعمال قاری کی ذمہ داری ہے۔ یہ مواد کئی دہائیوں یا صدیوں پرانا ہے
 اور تاریخی سیاق میں پڑھا جانا چاہیے۔
 `,
+  ja: `---
+title: "目的と規則"
+description: "公開は承認を意味しません。"
+---
+# 本書庫の目的
+
+本アーカイブは、自由な公開ライセンスを持つ著作の原文を収めた**参考アーカイブ**であり、研究者が**原典そのものに当たって事実を確認**できるようにするものです。
+
+## このテキストがそうでないもの
+
+- 内容・主張・論証への**承認**。
+- 行動や信仰の**推奨または勧誘**。
+- 学派・宗派・潮流・個人に対する**判断**。
+- テキストの**検閲**、削除、意味的編集。
+- 著者・伝承者・出典機関との**関係**。
+
+> **公開は承認ではありません。** テキストは原文のまま収録されています。
+
+解釈と利用は読者の責任です。資料は数十年ないし数世紀前のものであり、歴史的文脈の中で読む必要があります。
+`,
+  id: `---
+title: "Tujuan dan Aturan"
+description: "Penerbitan bukanlah pengesahan."
+---
+# Tujuan arsip ini
+
+Sebuah **arsip rujukan** atas teks asli karya-karya yang lisensi penerbitannya bebas, agar para peneliti dapat **memverifikasi fakta langsung pada kitab-kitab itu sendiri**.
+
+## Apa yang bukan dengan teks ini
+
+- **Pengesahan** atas isi, klaim, atau argumennya.
+- **Rekomendasi atau ajakan** untuk bertindak atau percaya.
+- **Penilaian** terhadap mazhab, sekte, aliran, atau seseorang.
+- **Sensor**, penghapusan, atau penyuntingan makna teks.
+- **Afiliasi** dengan penulis, perawi, atau lembaga sumber.
+
+> **Penerbitan bukanlah pengesahan.** Teks direproduksi apa adanya.
+
+Penafsiran dan penggunaan menjadi tanggung jawab pembaca. Materi berasal dari dekade atau abad lampau dan harus dibaca dalam konteks sejarahnya.
+`,
 };
 
 // ------------------------------------------------------------------ main
@@ -615,7 +679,7 @@ description: "اشاعت تائید نہیں۔"
 if (existsSync(OUT)) rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 
-const ALL = ['ar', 'fa', 'ur', 'en', 'fr', 'es', 'pt', 'ru', 'zh', 'hi'];
+const ALL = ['ar', 'fa', 'ur', 'en', 'fr', 'es', 'pt', 'ru', 'zh', 'hi', 'ja', 'id'];
 const SOURCE = 'ar'; // the language the text was extracted in
 
 // content/<lang> is stored either as one book.json or — when it is too large
@@ -681,7 +745,7 @@ const META = {
   ar: ['العربية', 'rtl'], fa: ['فارسی', 'rtl'], ur: ['اردو', 'rtl'],
   en: ['English', 'ltr'], fr: ['Français', 'ltr'], es: ['Español', 'ltr'],
   pt: ['Português', 'ltr'], ru: ['Русский', 'ltr'], zh: ['中文', 'ltr'],
-  hi: ['हिन्दी', 'ltr'],
+  hi: ['हिन्दी', 'ltr'], ja: ['日本語', 'ltr'], id: ['Bahasa Indonesia', 'ltr'],
 };
 mkdirSync('src/data', { recursive: true });
 writeFileSync(

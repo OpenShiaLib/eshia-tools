@@ -49,6 +49,7 @@ LANG_LABELS = {
     "ar": "العربية", "fa": "فارسی", "ur": "اردو", "en": "English",
     "fr": "Français", "es": "Español", "pt": "Português",
     "ru": "Русский", "zh": "中文", "hi": "हिन्दी",
+    "ja": "日本語", "id": "Bahasa Indonesia",
 }
 
 _NON_CHAPTER_KEYS = ("chapters", "sharded", "parts", "totals")

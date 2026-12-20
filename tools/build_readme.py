@@ -23,7 +23,7 @@ import lang_branch  # noqa: E402
 ACCOUNT = "OpenShiaLib"
 LANG_NAME = {"ar": "Arabic", "fa": "Persian", "ur": "Urdu", "en": "English",
              "fr": "French", "es": "Spanish", "pt": "Portuguese",
-             "ru": "Russian", "zh": "Chinese", "hi": "Hindi"}
+             "ru": "Russian", "zh": "Chinese", "hi": "Hindi", "ja": "Japanese", "id": "Indonesian"}
 
 
 def badge(label: str, value: str, colour: str) -> str:

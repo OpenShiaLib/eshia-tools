@@ -35,6 +35,8 @@ GOOGLE_FONTS = {
          "NotoSerifDevanagari.ttf"),
     "NotoSerifSC.ttf":
         ("ofl/notoserifsc/NotoSerifSC%5Bwght%5D.ttf", "NotoSerifSC.ttf"),
+    "NotoSerifJP.ttf":
+        ("ofl/notoserifjp/NotoSerifJP%5Bwght%5D.ttf", "NotoSerifJP.ttf"),
 }
 RAW = "https://github.com/google/fonts/raw/main/"
 
@@ -51,6 +53,8 @@ FONT_BY_REG = {
     "NotoSerifDevanagari-Regular.ttf": "NotoSerifDevanagari-Bold.ttf",
     "NotoSerifSC.ttf": "NotoSerifSC-Bold.ttf",
     "NotoSerifSC-Regular.ttf": "NotoSerifSC-Bold.ttf",
+    "NotoSerifJP.ttf": "NotoSerifJP-Bold.ttf",
+    "NotoSerifJP-Regular.ttf": "NotoSerifJP-Bold.ttf",
 }
 # These faces ship only as variable fonts (wght axis, default 400); pointing
 # \bf at the same file rendered every heading Regular. Instantiate static 700
@@ -61,6 +65,7 @@ GENERATED = {
     "NotoSerif-Bold.ttf": ("NotoSerif.ttf", 700),
     "NotoSerifDevanagari-Bold.ttf": ("NotoSerifDevanagari.ttf", 700),
     "NotoSerifSC-Bold.ttf": ("NotoSerifSC.ttf", 700),
+    "NotoSerifJP-Bold.ttf": ("NotoSerifJP.ttf", 700),
 }
 # Static Regular faces for the Latin/Devanagari/CJK families whose variable
 # defaults are not all at wght=400 (NotoSerifSC defaults to ExtraLight 200);
@@ -69,6 +74,7 @@ GENERATED_REGULAR = {
     "NotoSerif-Regular.ttf": ("NotoSerif.ttf", 400),
     "NotoSerifDevanagari-Regular.ttf": ("NotoSerifDevanagari.ttf", 400),
     "NotoSerifSC-Regular.ttf": ("NotoSerifSC.ttf", 400),
+    "NotoSerifJP-Regular.ttf": ("NotoSerifJP.ttf", 400),
 }
 _GENERATED_FAMILY = {
     "NotoNaskhArabic-Bold.ttf": "Noto Naskh Arabic",
@@ -79,6 +85,8 @@ _GENERATED_FAMILY = {
     "NotoSerifDevanagari-Regular.ttf": "Noto Serif Devanagari",
     "NotoSerifSC-Bold.ttf": "Noto Serif SC",
     "NotoSerifSC-Regular.ttf": "Noto Serif SC",
+    "NotoSerifJP-Bold.ttf": "Noto Serif JP",
+    "NotoSerifJP-Regular.ttf": "Noto Serif JP",
 }
 
 
@@ -136,6 +144,10 @@ FONT_BY_LANG = {
     "ru": ("NotoSerif-Regular.ttf", "NotoSerif-Regular.ttf"),
     # CJK: Noto Serif SC covers Simplified Chinese; Latin fallback to Noto Serif.
     "zh": ("NotoSerifSC-Regular.ttf", "NotoSerif-Regular.ttf"),
+    # Japanese: dedicated Noto Serif JP (SC lacks/misshapes kana & JP kanji).
+    "ja": ("NotoSerifJP-Regular.ttf", "NotoSerif-Regular.ttf"),
+    # Indonesian: Latin Noto Serif like the other Latin-script languages.
+    "id": ("NotoSerif-Regular.ttf", "NotoSerif-Regular.ttf"),
     # Devanagari: Noto Serif Devanagari with ConTeXt devanagari-two shaping.
     "hi": ("NotoSerifDevanagari-Regular.ttf", "NotoSerif-Regular.ttf"),
     "ur": ("Amiri-Regular.ttf", "NotoSerif-Regular.ttf"),
