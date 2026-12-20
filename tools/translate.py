@@ -253,6 +253,23 @@ _DIGIT_SCRIPT_TABLE = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩",
 
 def fold_digit_script(s: str) -> str:
     return (s or "").translate(_DIGIT_SCRIPT_TABLE)
+
+
+# Languages whose PDF fonts actually CONTAIN Persian/Arabic-Indic numerals:
+# NotoNaskhArabic, Vazirmatn and Amiri do; Noto Serif, Noto Serif SC/JP and
+# Noto Serif Devanagari do not. In those fonts ConTeXt drops the glyph with
+# no .notdef box, so `۱۴۰۷` printed as nothing at all — the English PDF
+# read "the First Imam,  before the Hijra - AH" and "AH = ." with the year
+# silently gone. Digit VALUE is unchanged either way (QA compares through
+# fold_digit_script), so this only fixes what the reader can see.
+_NATIVE_DIGIT_LANGS = {"ar", "fa", "ur"}
+
+
+def normalize_digit_script(s: str, lang: str | None) -> str:
+    """ASCII numerals in targets whose font lacks Persian/Arabic-Indic ones."""
+    if not s or (lang in _NATIVE_DIGIT_LANGS):
+        return s
+    return s.translate(_DIGIT_SCRIPT_TABLE)
 # CJK/Japanese input may emit full-width parentheses and digits; normalise
 # them to ASCII so verse markers `(1)` match the source exactly.
 _FW_MARKER_TABLE = str.maketrans("０１２３４５６７８９（）", "0123456789()")
@@ -940,6 +957,10 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
                     val["t"] = strip_invented_markers(u["blk"].get("text", ""),
                                                       val["t"], refs)
                     val["t"] = normalize_number_separator(val["t"])
+                    val["t"] = normalize_digit_script(val["t"], lang)
+                    for fn in val.get("f") or []:
+                        if isinstance(fn, dict) and isinstance(fn.get("t"), str):
+                            fn["t"] = normalize_digit_script(fn["t"], lang)
                 missing = expected - set(parsed)
                 if missing:
                     raise ValueError(f"missing indices {sorted(missing)[:5]}")
