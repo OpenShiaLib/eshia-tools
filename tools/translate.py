@@ -54,7 +54,18 @@ in the form given. Deviation is a defect.
 glossary's transliteration where one is given.
 5. Preserve every number, every footnote reference written like (1), and any \
 leading hadith number such as "10-".
+5b. FOOTNOTES: a note given in "f" belongs to the block. Copy it into "f" \
+unchanged in count and ref. It is referenced INLINE only when the source \
+text itself contains a marker like (1). If the source text contains NO such \
+marker, do NOT invent one — the layout attaches the note to the block \
+automatically. A marker the source does not have is a defect.
 6. Never add commentary, notes, warnings, transliteration aids, or opinions.
+6b. FOOTNOTE TEXT IS TEXT: translate every "t" inside "f" too — never copy \
+it over in Arabic inside a non-Arabic target (Qur'an, hadith, report...).
+6c. Never RESCRIPTURE a citation. `Qur'an 935-976` means index entries 935 \
+to 976: keep those exact numbers and that exact form. Rewriting it as \
+`Qur'an 9:35-9:76` invents a chapter:verse reference that is not in the \
+book. Numbers inside footnotes are copied, not interpreted.
 7. Do not wrap the text in quotation marks or add speaker labels.
 8. Output ONLY the JSON array described in the TASK. No prose, no markdown \
 fence.
@@ -231,6 +242,17 @@ def expected_list(expected: set[int]) -> list[int]:
 
 ARABIC_RE = re.compile("[\u0600-\u06FF]")
 DIGIT_RE = re.compile(r"\d+")
+
+# Persian (U+06F0..) and Arabic-Indic (U+0660..) numerals denote the SAME
+# numbers as ASCII; a Persian text legitimately writes ۴۳ where the Arabic
+# master writes 43. Compare numeral VALUE, never numeral SCRIPT — folding
+# both sides keeps `43 -> 44` a real defect while `43 -> ۴۳` is not.
+_DIGIT_SCRIPT_TABLE = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩",
+                                    "0123456789" * 2)
+
+
+def fold_digit_script(s: str) -> str:
+    return (s or "").translate(_DIGIT_SCRIPT_TABLE)
 # CJK/Japanese input may emit full-width parentheses and digits; normalise
 # them to ASCII so verse markers `(1)` match the source exactly.
 _FW_MARKER_TABLE = str.maketrans("０１２３４５６７８９（）", "0123456789()")
@@ -240,6 +262,51 @@ def normalize_fullwidth_markers(s: str) -> str:
     s = (s or "").translate(_FW_MARKER_TABLE)
     return re.sub(r"\(\s*(\d{1,3})\s*\)",
                   lambda m: f"({int(m.group(1))})", s)
+
+
+def normalize_number_separator(s: str) -> str:
+    """`89ـ و از خطبة` -> `89- و از خطبة`.
+
+    The source numbers every sermon/letter/hikma heading `1-` .. `480-`.
+    A model writing Persian occasionally reaches for the tatweel (kashida)
+    as the dash — `۸۹ـ` — which prints as a connected stroke rather than a
+    separator and breaks the visual run of 809 numbered headings. Only a
+    tatweel immediately after a LEADING number is touched; tatweel used to
+    elongate a word inside the text is left alone.
+    """
+    if not s:
+        return s
+    return re.sub(r"^(\s*\d+)\s*\u0640+", r"\1-", s)
+
+
+def strip_invented_markers(src_text: str, tgt_text: str,
+                           refs: list | None = None) -> str:
+    """Drop `(N)` from the TARGET when the SOURCE has no such marker.
+
+    This corpus attaches footnotes to the block without writing `(N)`
+    anywhere in the text — the layout appends the marker at the end of the
+    paragraph (build_pdf, build_epub). A model that sees the note in `f`
+    tends to "helpfully" reference it inline, which leaves the translation
+    carrying a marker the Arabic master does not have: every marker check
+    then fails, and the marker would print at a different place than the
+    Arabic does.
+
+    Target-only normalisation (the master is never touched), and only for
+    numbers that are actual footnote refs of this block — a parenthesised
+    figure that is not a note ref is left alone.
+    """
+    if not tgt_text or not src_text:
+        return tgt_text
+    have = set(MARKER_RE.findall(fold_digit_script(src_text)))
+    refs = refs or []
+    wanted = {str(r).strip() for r in refs if str(r).strip()}
+    drop = {m for m in MARKER_RE.findall(fold_digit_script(tgt_text))
+            if m not in have and (not wanted or m in wanted)}
+    if not drop:
+        return tgt_text
+    return re.sub(r"\(\s*(\d{1,3})\s*\)",
+                  lambda m: "" if m.group(1) in drop else m.group(0),
+                  tgt_text)
 
 
 # Footnote reference markers only: (1), (2) … Honorifics are parenthesised
@@ -254,6 +321,20 @@ _FOLD_TABLE = str.maketrans({
     "ٱ": "ا", "，": ",", "،": ",", "（": "(", "）": ")",
     "’": "'", "‘": "'", "“": '"', "”": '"',
 })
+
+
+_LEADING_ARTICLE = re.compile(r"^(?:al[-\u200c ]|the\s+|an?\s+)", re.I)
+
+
+def _strip_leading_article(wanted: str) -> list[str]:
+    """`wanted` with its leading article removed, once and twice."""
+    once = _LEADING_ARTICLE.sub("", wanted, count=1)
+    twice = _LEADING_ARTICLE.sub("", once, count=1)
+    return [once, twice]
+
+
+def _norm_ws(s: str) -> str:
+    return re.sub(r"\s+", " ", (s or "")).strip()
 
 
 def _fold_glossary(s: str) -> str:
@@ -281,9 +362,30 @@ def qa_segment(src_blk: dict, tgt: dict, lang: str,
         for a, b in zip(src_fns, tgt_fns):
             if a.get("ref") != b.get("r"):
                 problems.append(f"footnote ref {a.get('ref')}->{b.get('r')}")
+            # the note BODY is data too: the source's index numbers must
+            # survive verbatim. Models "helpfully" rewrite `Qur'an 935-976`
+            # into an invented chapter:verse citation, which fabricates
+            # scripture references that are not in the book.
+            # source footnotes carry `text`; the TARGET's parsed shape is
+            # `{"r": ref, "t": text}` — reading `text` here compared every
+            # note against "" and flagged all 202 as digit-corrupt.
+            sa, sb = a.get("text") or "", b.get("t") or ""
+            if DIGIT_RE.findall(fold_digit_script(sa)) != \
+                    DIGIT_RE.findall(fold_digit_script(sb)):
+                problems.append(
+                    f"footnote {a.get('ref')} numbers "
+                    f"{DIGIT_RE.findall(fold_digit_script(sa))} -> "
+                    f"{DIGIT_RE.findall(fold_digit_script(sb))}")
+            # a note copied over verbatim in Arabic inside a non-Arabic
+            # target was never translated at all
+            if lang in NON_ARABIC_SCRIPT and ARABIC_RE.search(sa) and \
+                    _norm_ws(sb) == _norm_ws(sa):
+                problems.append(
+                    f"footnote {a.get('ref')} left untranslated: {sa[:40]!r}")
 
     # 2. numbers must survive (hadith numbering, inline refs)
-    if DIGIT_RE.findall(src_text) != DIGIT_RE.findall(tgt_text):
+    if DIGIT_RE.findall(fold_digit_script(src_text)) != \
+            DIGIT_RE.findall(fold_digit_script(tgt_text)):
         problems.append(
             f"numbers {DIGIT_RE.findall(src_text)} -> "
             f"{DIGIT_RE.findall(tgt_text)}")
@@ -291,8 +393,8 @@ def qa_segment(src_blk: dict, tgt: dict, lang: str,
     # 2b. every parenthesised footnote marker must still be there, in order.
     #     Strictly numeric, so an honorific set in parentheses
     #     "(peace be upon him)" can never satisfy or break this check.
-    src_marks = MARKER_RE.findall(src_text)
-    tgt_marks = MARKER_RE.findall(tgt_text)
+    src_marks = MARKER_RE.findall(fold_digit_script(src_text))
+    tgt_marks = MARKER_RE.findall(fold_digit_script(tgt_text))
     if src_marks != tgt_marks:
         problems.append(f"footnote markers {src_marks} -> {tgt_marks}")
 
@@ -311,14 +413,19 @@ def qa_segment(src_blk: dict, tgt: dict, lang: str,
             continue
         if _fold_glossary(wanted) in folded_tgt:
             continue
-        # accept a glossary form that differs only in the "al-" article
-        alt = re.sub(r"^al[- ]", "", wanted, flags=re.I)
-        if alt and _fold_glossary(alt) in folded_tgt:
+        # accept a glossary form that differs only in a leading article:
+        # "the Commander of the Faithful" is legitimately "O Commander of
+        # the Faithful" in a vocative, and "al-" drops the same way.
+        if any(_fold_glossary(a) in folded_tgt
+               for a in _strip_leading_article(wanted) if a):
             continue
         problems.append(f"glossary miss: {h['source']} -> {wanted!r}")
 
     # 5. catastrophic failure signals
-    if len(tgt_text.strip()) < 3:
+    # A hikma heading is literally `1-`; a faithful `1-` is not "empty".
+    # Only a short target over a REAL source is a lost translation.
+    if not tgt_text.strip() or (len(tgt_text.strip()) < 3
+                                and len(src_text.strip()) >= 3):
         problems.append("empty/near-empty translation")
     if tgt_text.strip().startswith(("[", "{", "```")):
         problems.append("looks like raw JSON leaked into text")
@@ -734,11 +841,16 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
               + (f" (limit {len(work)})" if limit else ""))
 
     if not work:
-        print("[translate] nothing to do")
+        # Nothing to send — but still fall through to assemble(). Segments on
+        # disk are the source of book.json, so a run after normalising them
+        # (or after a glossary edit) must be able to rebuild the output
+        # without re-translating anything. Returning early left book.json
+        # stale and silent about it.
+        print("[translate] nothing to translate; re-assembling from "
+              f"{len(segs)} stored segment(s)")
         if chunks:
             chunks_path.write_text(json.dumps(chunks, ensure_ascii=False),
                                    encoding="utf-8")
-        return 0
 
     # batch by accumulated source length
     batches: list[list[dict]] = []
@@ -793,6 +905,15 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
                         for fn in val.get("f") or []:
                             if isinstance(fn, dict) and isinstance(fn.get("t"), str):
                                 fn["t"] = normalize_fullwidth_markers(fn["t"])
+                # never let the target carry a marker the master lacks
+                for u in batch:
+                    val = parsed.get(u["key"])
+                    if not isinstance(val, dict) or not isinstance(val.get("t"), str):
+                        continue
+                    refs = [f.get("ref") for f in (u["blk"].get("footnotes") or [])]
+                    val["t"] = strip_invented_markers(u["blk"].get("text", ""),
+                                                      val["t"], refs)
+                    val["t"] = normalize_number_separator(val["t"])
                 missing = expected - set(parsed)
                 if missing:
                     raise ValueError(f"missing indices {sorted(missing)[:5]}")

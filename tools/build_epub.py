@@ -192,6 +192,23 @@ def paragraph_html(b: dict, notes: list[tuple[str, str]]) -> str:
 
     html = esc_text(text)
     html = re.sub(r"\((\d{1,3})\)", sub, html)
+
+    # A note with no inline marker still belongs to this passage. This corpus
+    # attaches notes to the block without writing `(N)` anywhere in the text,
+    # so without this the note is never collected and the whole notes section
+    # comes out empty — 202 notes silently vanished from the EPUB. Append the
+    # marker at the end of the paragraph, exactly as build_pdf does, so every
+    # note is emitted and links back to the passage it annotates.
+    for f in fns:
+        ref = str(f.get("ref", "")).strip()
+        body = f.get("text", "")
+        if not ref or not body.strip() or ref in by_ref:
+            continue
+        fid = f"fn-{ref}-{len(notes)}"
+        by_ref[ref] = fid
+        notes.append((fid, body))
+        html += (f'<a class="noteref" href="#{fid}" epub:type="noteref" '
+                 f'role="doc-noteref">{esc_text(ref)}</a>')
     return html
 
 
