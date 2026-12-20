@@ -452,6 +452,162 @@ themselves**.
 Interpretation and use are the reader's responsibility. The material dates
 back decades or centuries and must be read in its historical context.
 `,
+  fr: `---
+title: "Objet et règles"
+description: "La publication n'est pas une approbation."
+---
+# Objet de cette archive
+
+Une **archive de référence** du texte original d'œuvres dont la licence de
+publication est libre, afin que les chercheurs puissent **vérifier les faits
+dans les livres eux-mêmes**.
+
+## Ce que ce texte n'est pas
+
+- Une **approbation** de son contenu, de ses thèses ou de ses arguments.
+- Une **recommandation ou une invitation** à agir ou à croire.
+- Un **jugement** sur une école, une confession, un courant ou une personne.
+- Une **censure**, suppression ou modification sémantique du texte.
+- Une **affiliation** avec les auteurs, les transmetteurs ou les institutions sources.
+
+> **La publication n'est pas une approbation.** Le texte est reproduit sans modification.
+
+L'interprétation et l'usage relèvent du lecteur. Ces textes datent de décennies
+ou de siècles et doivent être lus dans leur contexte historique.
+`,
+  es: `---
+title: "Propósito y reglas"
+description: "La publicación no es aprobación."
+---
+# Propósito de este archivo
+
+Un **archivo de referencia** del texto original de obras cuya licencia de
+publicación es libre, para que los investigadores puedan **verificar los hechos
+en los propios libros**.
+
+## Qué no es este texto
+
+- **Aprobación** de su contenido, afirmaciones o argumentos.
+- Una **recomendación o invitación** a actuar o creer.
+- Un **juicio** sobre una escuela, secta, corriente o persona.
+- **Censura**, supresión o edición semántica del texto.
+- **Afiliación** con los autores, narradores o instituciones de origen.
+
+> **La publicación no es aprobación.** El texto se reproduce sin cambios.
+
+La interpretación y el uso son responsabilidad del lector. Los materiales
+proceden de décadas o siglos pasados y deben leerse en su contexto histórico.
+`,
+  pt: `---
+title: "Propósito e regras"
+description: "Publicação não é aprovação."
+---
+# Propósito deste arquivo
+
+Um **arquivo de referência** do texto original de obras cuja licença de
+publicação é livre, para que pesquisadores possam **verificar os fatos nos
+próprios livros**.
+
+## O que este texto não é
+
+- **Aprovação** de seu conteúdo, afirmações ou argumentos.
+- Uma **recomendação ou convite** a agir ou crer.
+- Um **julgamento** sobre uma escola, seita, corrente ou pessoa.
+- **Censura**, supressão ou edição semântica do texto.
+- **Afiliação** com os autores, narradores ou instituições de origem.
+
+> **Publicação não é aprovação.** O texto é reproduzido sem alterações.
+
+A interpretação e o uso são responsabilidade do leitor. Os materiais são de
+décadas ou séculos passados e devem ser lidos em seu contexto histórico.
+`,
+  ru: `---
+title: "Назначение и правила"
+description: "Публикация не является одобрением."
+---
+# Назначение архива
+
+**Справочный архив** оригинального текста произведений со свободной
+лицензией на публикацию, чтобы исследователи могли **проверять факты по
+самим книгам**.
+
+## Чем этот текст не является
+
+- **Одобрением** содержания, утверждений или аргументов.
+- **Рекомендацией или призывом** действовать или верить.
+- **Оценкой** какой-либо школы, секты, течения или лица.
+- **Цензурой**, удалением или смысловой правкой текста.
+- **Принадлежностью** к авторам, передатчикам или исходным учреждениям.
+
+> **Публикация не является одобрением.** Текст воспроизводится без изменений.
+
+Толкование и использование — ответственность читателя. Материалы относятся к
+прошедшим десятилетиям и векам и должны читаться в историческом контексте.
+`,
+  zh: `---
+title: "宗旨与规则"
+description: "发布并不表示认可。"
+---
+# 本档案的宗旨
+
+本档案是**参考性档案**，收录可自由发布的著作原文，以便研究者**依据原书核实事实**。
+
+## 本文本不是什么
+
+- 并非对其内容、主张或论证的**认可**。
+- 并非行动或信仰的**推荐或邀请**。
+- 并非对任何学派、宗派、思潮或个人的**评判**。
+- 并非对文本的**审查**、删节或语义编辑。
+- 并非与作者、传述者或来源机构的**隶属关系**。
+
+> **发布并不表示认可。** 文本按原样复制，未作改动。
+
+解释与使用由读者自行负责。材料来自过去数十年或数世纪，应在历史语境中阅读。
+`,
+  hi: `---
+title: "उद्देश्य और नियम"
+description: "प्रकाशन स्वीकृति नहीं है।"
+---
+# इस संग्रह का उद्देश्य
+
+यह उन कृतियों के मूल पाठ का **संदर्भ-संग्रह** है जिनका प्रकाशन-लाइसेंस मुक्त है,
+ताकि शोधकर्ता **पुस्तकों से ही तथ्यों की पुष्टि** कर सकें।
+
+## यह पाठ क्या नहीं है
+
+- इसकी विषय-वस्तु, दावों या तर्कों की **स्वीकृति** नहीं।
+- कर्म या विश्वास के लिए **अनुशंसा या आमंत्रण** नहीं।
+- किसी मत, संप्रदाय, धारा या व्यक्ति पर **निर्णय** नहीं।
+- पाठ का **सेंसर**, विलोपन या अर्थ-संपादन नहीं।
+- लेखकों, वाचकों या स्रोत संस्थाओं से **संबद्धता** नहीं।
+
+> **प्रकाशन स्वीकृति नहीं है।** पाठ बिना किसी परिवर्तन के प्रस्तुत है।
+
+व्याख्या और उपयोग पाठक की ज़िम्मेदारी है। ये सामग्रियाँ दशकों या शताब्दियों
+पुरानी हैं और ऐतिहासिक संदर्भ में पढ़ी जानी चाहिए।
+`,
+  ur: `---
+title: "مقصد و قواعد"
+description: "اشاعت تائید نہیں۔"
+---
+# اس مجموعے کا مقصد
+
+ان تصانیف کے اصل متن کا **حوالہ جاتی مجموعہ** جن کا اشاعتی لائسنس آزاد ہے، تاکہ
+محققین **خود کتابوں سے حقائق کی تصدیق** کر سکیں۔
+
+## یہ متن کیا نہیں ہے
+
+- اس کے مندرجات، دعووں یا دلائل کی **تائید** نہیں۔
+- عمل یا ایمان کی **سفارش یا دعوت** نہیں۔
+- کسی مسلک، فرقے، رجحان یا شخص پر **فیصلہ** نہیں۔
+- متن کی **سنسرشپ**، حذف یا معنوی تدوین نہیں۔
+- مصنفین، راویوں یا ماخذ اداروں سے **وابستگی** نہیں۔
+
+> **اشاعت تائید نہیں۔** متن بغیر کسی تبدیلی کے پیش کیا گیا ہے۔
+
+تفسیر اور استعمال قاری کی ذمہ داری ہے۔ یہ مواد کئی دہائیوں یا صدیوں پرانا ہے
+اور تاریخی سیاق میں پڑھا جانا چاہیے۔
+`,
 };
 
 // ------------------------------------------------------------------ main

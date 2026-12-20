@@ -96,3 +96,18 @@ html[dir='rtl'] .sl-markdown-content a {
   margin-inline: auto;
   margin-block: 1.5rem;
 }
+
+/* ---- multi-script translated pages ----------------------------------- */
+html[lang='hi'] .sl-markdown-content {
+  font-family: 'Noto Serif Devanagari', 'Noto Serif', serif;
+}
+html[lang='zh'] .sl-markdown-content {
+  font-family: 'Noto Serif SC', 'Noto Serif', serif;
+}
+html[lang='en'] .sl-markdown-content,
+html[lang='fr'] .sl-markdown-content,
+html[lang='es'] .sl-markdown-content,
+html[lang='pt'] .sl-markdown-content,
+html[lang='ru'] .sl-markdown-content {
+  font-family: 'Noto Serif', serif;
+}

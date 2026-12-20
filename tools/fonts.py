@@ -30,6 +30,11 @@ GOOGLE_FONTS = {
          "NotoNaskhArabic.ttf"),
     "NotoSerif.ttf":
         ("ofl/notoserif/NotoSerif%5Bwdth,wght%5D.ttf", "NotoSerif.ttf"),
+    "NotoSerifDevanagari.ttf":
+        ("ofl/notoserifdevanagari/NotoSerifDevanagari%5Bwdth,wght%5D.ttf",
+         "NotoSerifDevanagari.ttf"),
+    "NotoSerifSC.ttf":
+        ("ofl/notoserifsc/NotoSerifSC%5Bwght%5D.ttf", "NotoSerifSC.ttf"),
 }
 RAW = "https://github.com/google/fonts/raw/main/"
 
@@ -40,19 +45,50 @@ FONT_BY_REG = {
     "NotoNaskhArabic.ttf": "NotoNaskhArabic-Bold.ttf",
     "Amiri-Regular.ttf": "Amiri-Bold.ttf",
     "Vazirmatn.ttf": "Vazirmatn-Bold.ttf",
-    "NotoSerif.ttf": "NotoSerif.ttf",
+    "NotoSerif.ttf": "NotoSerif-Bold.ttf",
+    "NotoSerif-Regular.ttf": "NotoSerif-Bold.ttf",
+    "NotoSerifDevanagari.ttf": "NotoSerifDevanagari-Bold.ttf",
+    "NotoSerifDevanagari-Regular.ttf": "NotoSerifDevanagari-Bold.ttf",
+    "NotoSerifSC.ttf": "NotoSerifSC-Bold.ttf",
+    "NotoSerifSC-Regular.ttf": "NotoSerifSC-Bold.ttf",
 }
-# Vazirmatn ships only as a variable font (wght 100..900, default 400);
-# pointing \bf at the same file rendered every Persian heading Regular.
-GENERATED = {"NotoNaskhArabic-Bold.ttf": ("NotoNaskhArabic.ttf", 700),
-             "Vazirmatn-Bold.ttf": ("Vazirmatn.ttf", 700)}
+# These faces ship only as variable fonts (wght axis, default 400); pointing
+# \bf at the same file rendered every heading Regular. Instantiate static 700
+# faces once.
+GENERATED = {
+    "NotoNaskhArabic-Bold.ttf": ("NotoNaskhArabic.ttf", 700),
+    "Vazirmatn-Bold.ttf": ("Vazirmatn.ttf", 700),
+    "NotoSerif-Bold.ttf": ("NotoSerif.ttf", 700),
+    "NotoSerifDevanagari-Bold.ttf": ("NotoSerifDevanagari.ttf", 700),
+    "NotoSerifSC-Bold.ttf": ("NotoSerifSC.ttf", 700),
+}
+# Static Regular faces for the Latin/Devanagari/CJK families whose variable
+# defaults are not all at wght=400 (NotoSerifSC defaults to ExtraLight 200);
+# ar/fa keep their long-tested variable-default faces, with static Bold.
+GENERATED_REGULAR = {
+    "NotoSerif-Regular.ttf": ("NotoSerif.ttf", 400),
+    "NotoSerifDevanagari-Regular.ttf": ("NotoSerifDevanagari.ttf", 400),
+    "NotoSerifSC-Regular.ttf": ("NotoSerifSC.ttf", 400),
+}
+_GENERATED_FAMILY = {
+    "NotoNaskhArabic-Bold.ttf": "Noto Naskh Arabic",
+    "Vazirmatn-Bold.ttf": "Vazirmatn",
+    "NotoSerif-Bold.ttf": "Noto Serif",
+    "NotoSerif-Regular.ttf": "Noto Serif",
+    "NotoSerifDevanagari-Bold.ttf": "Noto Serif Devanagari",
+    "NotoSerifDevanagari-Regular.ttf": "Noto Serif Devanagari",
+    "NotoSerifSC-Bold.ttf": "Noto Serif SC",
+    "NotoSerifSC-Regular.ttf": "Noto Serif SC",
+}
 
 
 def _instantiate_bold() -> None:
     """Pin the wght axis at 700 and write a static Bold face."""
     from fontTools.ttLib import TTFont
     from fontTools.varLib.instancer import instantiateVariableFont
-    for local, (src_name, wght) in GENERATED.items():
+    jobs = [(k, v[0], v[1], "Bold") for k, v in GENERATED.items()]
+    jobs += [(k, v[0], v[1], "Regular") for k, v in GENERATED_REGULAR.items()]
+    for local, src_name, wght, style in jobs:
         dst = CANON / local
         src = CANON / src_name
         if dst.exists() and dst.stat().st_size > 10000:
@@ -64,39 +100,45 @@ def _instantiate_bold() -> None:
             font = TTFont(str(src))
             if "fvar" not in font:
                 continue
-            instantiateVariableFont(font, {"wght": wght}, inplace=True)
+            axes = {"wght": wght}
+            for axis in font["fvar"].axes:
+                if axis.axisTag not in axes:
+                    axes[axis.axisTag] = axis.defaultValue
+            instantiateVariableFont(font, axes, inplace=True)
             # instancer keeps the old name table, so the PDF would report two
             # faces both called "Regular" and any viewer would list them as
             # duplicates. Rename it to what it now is.
             fam = Path(local).stem.rsplit("-", 1)[0]
-            pretty = " ".join(w for w in fam.replace("NotoNaskh", "Noto Naskh")
-                              .split("Noto Naskh Arabic")[:1]) or fam
+            pretty = _GENERATED_FAMILY.get(local, fam)
             nm = font["name"]
-            for nid, val in ((2, "Bold"), (4, f"{pretty} Bold"),
-                             (6, f"{fam}-Bold"),
-                             (17, "Bold")):
+            for nid, val in ((1, pretty), (2, style),
+                             (4, f"{pretty} {style}"),
+                             (6, f"{fam}-{style}"), (16, pretty),
+                             (17, style)):
                 nm.setName(val, nid, 3, 1, 0x409)
                 nm.setName(val, nid, 1, 0, 0)
             font.save(str(dst))
-            print(f"[fonts] generated {local} (wght={wght})")
+            print(f"[fonts] generated {local} (wght={wght}, {style})")
         except Exception as exc:                      # noqa: BLE001
             print(f"[fonts]   failed to build {local}: {exc}")
 
-# languages -> (primary font, fallback font)
+# languages -> (primary font, Latin/fallback font)
 FONT_BY_LANG = {
     # Noto Naskh Arabic: a clear, high-legibility naskh — Amiri's naskh is
     # beautiful but thin and hard to read at print sizes, which is what made
     # the Arabic PDFs hard to read. Persian keeps Vazirmatn.
-    "ar": ("NotoNaskhArabic.ttf", "NotoSerif.ttf"),
-    "fa": ("Vazirmatn.ttf", "Amiri-Regular.ttf"),
-    "en": ("NotoSerif.ttf", "Amiri-Regular.ttf"),
-    "fr": ("NotoSerif.ttf", "Amiri-Regular.ttf"),
-    "es": ("NotoSerif.ttf", "Amiri-Regular.ttf"),
-    "pt": ("NotoSerif.ttf", "Amiri-Regular.ttf"),
-    "ru": ("NotoSerif.ttf", "Amiri-Regular.ttf"),
-    "zh": ("NotoSerif.ttf", "Amiri-Regular.ttf"),
-    "hi": ("NotoSerif.ttf", "Amiri-Regular.ttf"),
-    "ur": ("Amiri-Regular.ttf", "NotoSerif.ttf"),
+    "ar": ("NotoNaskhArabic.ttf", "NotoSerif-Regular.ttf"),
+    "fa": ("Vazirmatn.ttf", "NotoSerif-Regular.ttf"),
+    "en": ("NotoSerif-Regular.ttf", "NotoSerif-Regular.ttf"),
+    "fr": ("NotoSerif-Regular.ttf", "NotoSerif-Regular.ttf"),
+    "es": ("NotoSerif-Regular.ttf", "NotoSerif-Regular.ttf"),
+    "pt": ("NotoSerif-Regular.ttf", "NotoSerif-Regular.ttf"),
+    "ru": ("NotoSerif-Regular.ttf", "NotoSerif-Regular.ttf"),
+    # CJK: Noto Serif SC covers Simplified Chinese; Latin fallback to Noto Serif.
+    "zh": ("NotoSerifSC-Regular.ttf", "NotoSerif-Regular.ttf"),
+    # Devanagari: Noto Serif Devanagari with ConTeXt devanagari-two shaping.
+    "hi": ("NotoSerifDevanagari-Regular.ttf", "NotoSerif-Regular.ttf"),
+    "ur": ("Amiri-Regular.ttf", "NotoSerif-Regular.ttf"),
 }
 
 
@@ -125,7 +167,7 @@ def provision(repo: Path) -> Path:
     ensure_canonical()
     dest = repo / "pdf" / "fonts"
     dest.mkdir(parents=True, exist_ok=True)
-    for local in list(GOOGLE_FONTS) + list(GENERATED):
+    for local in list(GOOGLE_FONTS) + list(GENERATED) + list(GENERATED_REGULAR):
         src = CANON / local
         target = dest / local
         if src.exists() and (not target.exists()

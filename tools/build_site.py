@@ -46,6 +46,46 @@ LANG_LABELS = {
     "hi": "हिन्दी", "ur": "اردو",
 }
 
+# Reader-facing labels for all 10 languages. The Starlight template carries
+# the same strings in generate-docs.mjs; these constants are the tool-side
+# source used by build_site metadata and tests.
+NOTICE = {
+    "ar": ("هذا النص يُنشر مجردًا كمرجعٍ للبحث، دون أي حكمٍ على محتواه. "
+           "نشرُه لا يعني التأييدَ ولا التوصيةَ ولا دعوةً إلى الاعتقاد أو العمل."),
+    "fa": ("این متن صرفاً به‌عنوان مرجعِ پژوهشی و بدون داوری دربارهٔ محتوای آن "
+           "منتشر شده است. انتشار آن به معنای تأیید، توصیه یا دعوت به باور یا "
+           "عمل نیست."),
+    "en": ("This text is published purely as a research reference, without "
+           "judgement of its content. Publication is not endorsement, "
+           "recommendation, or an invitation to believe or to act."),
+    "fr": ("Ce texte est publié uniquement comme référence de recherche, sans "
+           "jugement sur son contenu. La publication ne constitue pas une "
+           "approbation, une recommandation ni une invitation à croire ou à agir."),
+    "es": ("Este texto se publica únicamente como referencia de investigación, "
+           "sin juicio sobre su contenido. La publicación no implica aprobación, "
+           "recomendación ni invitación a creer o actuar."),
+    "pt": ("Este texto é publicado apenas como referência de pesquisa, sem "
+           "julgamento sobre o seu conteúdo. A publicação não constitui "
+           "aprovação, recomendação ou convite para crer ou agir."),
+    "ru": ("Этот текст публикуется исключительно как исследовательский "
+           "справочный материал, без суждения о его содержании. Публикация не "
+           "означает одобрения, рекомендации или призыва верить либо действовать."),
+    "zh": "本文仅作为研究参考资料发布，不对其内容作任何评判。发布并不表示认可、推荐或邀请信仰或行动。",
+    "hi": ("यह पाठ केवल शोध-संदर्भ के रूप में प्रकाशित है, इसकी विषय-वस्तु पर "
+           "किसी निर्णय के बिना। प्रकाशन का अर्थ अनुमोदन, अनुशंसा या "
+           "विश्वास/कर्म के लिए आमंत्रण नहीं है।"),
+    "ur": ("یہ متن صرف تحقیقی حوالے کے طور پر شائع کیا گیا ہے، اس کے مندرجات "
+           "پر کوئی فیصلہ کیے بغیر۔ اشاعت کا مطلب تائید، سفارش یا ایمان و عمل "
+           "کی دعوت نہیں۔"),
+}
+NOTES_LABEL = {"ar": "الحواشي", "fa": "حواشی", "ur": "حواشی",
+               "en": "Notes", "fr": "Notes", "es": "Notas", "pt": "Notas",
+               "ru": "Примечания", "zh": "注释", "hi": "टिप्पणियाँ"}
+TOC_LABEL = {"ar": "فهرس المحتويات", "fa": "فهرست مطالب",
+             "ur": "فہرست مضامین", "en": "Contents",
+             "fr": "Table des matières", "es": "Índice", "pt": "Sumário",
+             "ru": "Содержание", "zh": "目录", "hi": "विषय-सूची"}
+
 
 def sync_template(dest: Path, template: Path) -> None:
     """Copy the template, never deleting user data that isn't ours."""
@@ -198,6 +238,8 @@ FONT_FACE = {
     "Amiri-Regular.ttf": ("Amiri", "400"),
     "Amiri-Bold.ttf": ("Amiri", "700"),
     "NotoSerif.ttf": ("Noto Serif", "100 900"),
+    "NotoSerifDevanagari.ttf": ("Noto Serif Devanagari", "100 900"),
+    "NotoSerifSC.ttf": ("Noto Serif SC", "200 900"),
 }
 
 

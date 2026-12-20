@@ -43,12 +43,45 @@ NOTICE = {
     "en": ("This text is published purely as a research reference, without "
            "judgement of its content. Publication is not endorsement, "
            "recommendation, or an invitation to believe or to act."),
+    "fr": ("Ce texte est publié uniquement comme référence de recherche, sans "
+           "jugement sur son contenu. La publication ne constitue pas une "
+           "approbation, une recommandation ni une invitation à croire ou à agir."),
+    "es": ("Este texto se publica únicamente como referencia de investigación, "
+           "sin juicio sobre su contenido. La publicación no implica aprobación, "
+           "recomendación ni invitación a creer o actuar."),
+    "pt": ("Este texto é publicado apenas como referência de pesquisa, sem "
+           "julgamento sobre o seu conteúdo. A publicação não constitui "
+           "aprovação, recomendação ou convite para crer ou agir."),
+    "ru": ("Этот текст публикуется исключительно как исследовательский "
+           "справочный материал, без суждения о его содержании. Публикация не "
+           "означает одобрения, рекомендации или призыва верить либо действовать."),
+    "zh": ("本文仅作为研究参考资料发布，不对其内容作任何评判。发布并不表示"
+           "认可、推荐或邀请信仰或行动。"),
+    "hi": ("यह पाठ केवल शोध-संदर्भ के रूप में प्रकाशित है, इसकी विषय-वस्तु पर "
+           "किसी निर्णय के बिना। प्रकाशन का अर्थ अनुमोदन, अनुशंसा या "
+           "विश्वास/कर्म के लिए आमंत्रण नहीं है।"),
+    "ur": ("یہ متن صرف تحقیقی حوالے کے طور پر شائع کیا گیا ہے، اس کے مندرجات "
+           "پر کوئی فیصلہ کیے بغیر۔ اشاعت کا مطلب تائید، سفارش یا ایمان و عمل "
+           "کی دعوت نہیں۔"),
 }
+NOTES_LABEL = {"ar": "الحواشي", "fa": "حواشی", "ur": "حواشی",
+               "en": "Notes", "fr": "Notes", "es": "Notas", "pt": "Notas",
+               "ru": "Примечания", "zh": "注释", "hi": "टिप्पणियाँ"}
+TOC_LABEL = {"ar": "فهرس المحتويات", "fa": "فهرست مطالب",
+             "ur": "فہرست مضامین", "en": "Contents",
+             "fr": "Table des matières", "es": "Índice", "pt": "Sumário",
+             "ru": "Содержание", "zh": "目录", "hi": "विषय-सूची"}
 
 CSS = """@charset "utf-8";
 body { font-family: serif; line-height: 1.7; margin: 0 5%; text-align: justify; }
 html[lang="ar"] body, html[lang="fa"] body, html[lang="ur"] body {
   font-family: "Amiri", "Noto Naskh Arabic", "Vazirmatn", serif;
+}
+html[lang="hi"] body { font-family: "Noto Serif Devanagari", "Noto Serif", serif; }
+html[lang="zh"] body { font-family: "Noto Serif SC", "Noto Serif", serif; }
+html[lang="ru"] body, html[lang="en"] body, html[lang="fr"] body,
+html[lang="es"] body, html[lang="pt"] body {
+  font-family: "Noto Serif", serif;
 }
 h1 { font-size: 1.4em; text-align: center; margin: 1.2em 0 0.6em; }
 h2 { font-size: 1.1em; margin: 1.4em 0 0.5em; }
@@ -78,16 +111,25 @@ def render_blocks(blocks: list[dict], notes: list[tuple[str, str]]) -> str:
     """Render one chapter body. Footnote bodies are collected into `notes`
     as (id, text) and referenced from the text."""
     out: list[str] = []
+    seen_pages: set = set()
+
+    def pagebreak(n):
+        if n in seen_pages:
+            return ""
+        seen_pages.add(n)
+        return (f'<span epub:type="pagebreak" '
+                f'id="p{n}" role="doc-pagebreak"></span>')
+
     for b in blocks:
         t = b.get("type")
         if t == "page":
             n = b.get("n")
             # An EPUB is a reflowable flow: no print page numbers are shown.
             # The anchor stays (empty, zero visual footprint) so the print
-            # edition remains citable and the page list stays valid.
-            out.append(
-                f'<span epub:type="pagebreak" '
-                f'id="p{n}" role="doc-pagebreak"></span>')
+            # edition remains citable and the page list stays valid. A page
+            # number may survive both as a page block and in pages[] after
+            # reflow — emit its anchor only once per document (unique ID).
+            out.append(pagebreak(n))
         elif t == "h":
             txt = b.get("text", "").strip()
             if txt:
@@ -108,10 +150,7 @@ def render_blocks(blocks: list[dict], notes: list[tuple[str, str]]) -> str:
         elif t == "p":
             body = paragraph_html(b, notes)
             if body:
-                marks = "".join(
-                    f'<span epub:type="pagebreak" '
-                    f'id="p{n}" role="doc-pagebreak"></span>'
-                    for n in (b.get("pages") or []))
+                marks = "".join(pagebreak(n) for n in (b.get("pages") or []))
                 out.append(f"<p>{marks}{body}</p>")
     return "\n".join(out)
 
@@ -145,15 +184,16 @@ def paragraph_html(b: dict, notes: list[tuple[str, str]]) -> str:
     return html
 
 
-def notes_section(notes: list[tuple[str, str]]) -> str:
+def notes_section(notes: list[tuple[str, str]], lang: str = "en") -> str:
     if not notes:
         return ""
     items = "\n".join(
         f'<li id="{fid}"><a href="#{fid}" epub:type="backlink" '
         f'role="doc-backlink">&#x21A9;</a> {esc_text(txt)}</li>'
         for fid, txt in notes)
+    label = NOTES_LABEL.get(lang, "Notes")
     return (f'<section epub:type="footnotes">'
-            f'<h2>Notes</h2><ol class="notes">{items}</ol></section>')
+            f'<h2>{esc_text(label)}</h2><ol class="notes">{items}</ol></section>')
 
 
 def build(repo: Path, lang: str, version: str, book: dict | None = None) -> Path:
@@ -199,7 +239,7 @@ def build(repo: Path, lang: str, version: str, book: dict | None = None) -> Path
             chapter_notes = f"<div class=\"eshia-heading-notes\">{items}</div>"
         # body footnotes are a separate section and must always be emitted
         chapter_notes = (chapter_notes + "\n" if chapter_notes else "") \
-            + notes_section(notes)
+            + notes_section(notes, lang)
         xhtml = f"""<?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="{lang}" xml:lang="{lang}" dir="{direction}">
@@ -282,13 +322,14 @@ def build(repo: Path, lang: str, version: str, book: dict | None = None) -> Path
     nav_items = "\n".join(
         f'      <li><a href="{cid}.xhtml">{esc_text(t)}</a></li>'
         for cid, t, _x in chapters_doc)
+    toc_label = esc_text(TOC_LABEL.get(lang, "Contents"))
     nav = f"""<?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="{lang}">
-<head><title>Contents</title></head>
+<head><title>{toc_label}</title></head>
 <body>
   <nav epub:type="toc" id="toc">
-    <h1>Contents</h1>
+    <h1>{toc_label}</h1>
     <ol>
       <li><a href="title.xhtml">{esc_text(title)}</a></li>
 {nav_items}

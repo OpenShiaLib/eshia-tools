@@ -106,11 +106,18 @@ def is_translatable(blk: dict) -> bool:
 
 # ------------------------------------------------------------ prompt bits
 
-def glossary_block_for(terms: list[dict], texts: list[str]) -> str:
-    """Only glossary terms that actually occur in this batch."""
+def glossary_block_for(terms: list[dict], texts: list[str],
+                      lang: str | None = None) -> str:
+    """Only glossary terms that actually occur in this batch.
+
+    The rendering MUST be looked up for the TARGET language; omitting `lang`
+    silently used the first language (English), which pushed English
+    glossary forms into fa/zh/etc. prompts.
+    """
     seen: dict[str, dict] = {}
     for t in texts:
-        for h in entries_for_text(terms, t):
+        for h in entries_for_text(terms, t,
+                                  langs=[lang] if lang else None):
             key = h["source"]
             if key and key not in seen:
                 seen[key] = h
@@ -226,7 +233,25 @@ ARABIC_RE = re.compile("[\u0600-\u06FF]")
 DIGIT_RE = re.compile(r"\d+")
 # Footnote reference markers only: (1), (2) … Honorifics are parenthesised
 # too but never numeric, so this pattern cannot be confused with them.
-MARKER_RE = re.compile(r"\((\d{1,3})\)")
+# A target may complete an unclosed source marker (one source occurrence is
+# `(48` missing `)`); compare marker sequences tolerantly on that boundary.
+MARKER_RE = re.compile(r"\((\d{1,3})(?:\)|(?=\s|$))")
+
+
+_FOLD_TABLE = str.maketrans({
+    "ي": "ی", "ى": "ی", "ك": "ک", "ة": "ه", "أ": "ا", "إ": "ا",
+    "ٱ": "ا", "，": ",", "،": ",", "（": "(", "）": ")",
+    "’": "'", "‘": "'", "“": '"', "”": '"',
+})
+
+
+def _fold_glossary(s: str) -> str:
+    """Lenient comparison key for glossary renderings (script/punctuation
+    presentation variants only; lexical content must still be present)."""
+    s = strip_tashkeel(s or "").translate(_FOLD_TABLE)
+    s = re.sub(r"[\u200c\u200d\u200e\u200f]", "", s)
+    s = s.replace("'", "")
+    return re.sub(r"\s+", " ", s).strip().casefold()
 
 
 def qa_segment(src_blk: dict, tgt: dict, lang: str,
@@ -267,16 +292,17 @@ def qa_segment(src_blk: dict, tgt: dict, lang: str,
         if ar > 24 and ar > 0.15 * len(tgt_text):
             problems.append(f"{ar} Arabic chars left untranslated")
 
-    # 4. glossary compliance (case-insensitive: "Tawhid" satisfies "tawhid")
+    # 4. glossary compliance (lenient only on script/punctuation variants)
+    folded_tgt = _fold_glossary(tgt_text)
     for h in entries_for_text(terms, src_text, langs=[lang]):
         wanted = h.get("render")
         if not wanted:
             continue
-        if wanted.casefold() in tgt_text.casefold():
+        if _fold_glossary(wanted) in folded_tgt:
             continue
         # accept a glossary form that differs only in the "al-" article
         alt = re.sub(r"^al[- ]", "", wanted, flags=re.I)
-        if alt and alt.casefold() in tgt_text.casefold():
+        if alt and _fold_glossary(alt) in folded_tgt:
             continue
         problems.append(f"glossary miss: {h['source']} -> {wanted!r}")
 
@@ -291,8 +317,21 @@ def qa_segment(src_blk: dict, tgt: dict, lang: str,
 
 # ------------------------------------------------------------- assemble
 
-def assemble(src_book: dict, segs: dict[int, dict]) -> dict:
-    """Build the target book.json mirroring the source structure exactly."""
+def _target_direction(lang: str | None) -> str:
+    return "rtl" if lang in ("ar", "fa", "ur") else "ltr"
+
+
+def assemble(src_book: dict, segs: dict[int, dict],
+             lang: str | None = None) -> dict:
+    """Build the target book.json mirroring the source structure exactly.
+
+    When a chapter's first heading block duplicates the chapter title (the
+    common case for surah/heading structure), the translated heading becomes
+    the translated chapter title too. The output book metadata carries the
+    TARGET language/direction while source_language/translated_from keep the
+    master language for provenance.
+    """
+    target_lang = lang or src_book.get("language")
     out_chapters = []
     for ci, ch in enumerate(src_book["chapters"]):
         blocks = []
@@ -314,15 +353,22 @@ def assemble(src_book: dict, segs: dict[int, dict]) -> dict:
                                       if k < len(tr["f"]) else "")}
                             for k, f in enumerate(blk["footnotes"])]
             blocks.append(new)
-        out_chapters.append({**ch, "blocks": blocks})
+        title = ch.get("title", "")
+        src_blocks = ch.get("blocks") or []
+        if (src_blocks and src_blocks[0].get("type") == "h"
+                and src_blocks[0].get("text") == title):
+            tr = segs.get(gi_of(src_book, ci, 0))
+            if tr and str(tr.get("t", "")).strip():
+                title = str(tr["t"]).strip()
+        out_chapters.append({**ch, "title": title, "blocks": blocks})
 
     return {
         "schema": src_book["schema"],
         "slug": src_book["slug"],
-        "language": src_book.get("language"),
-        "direction": src_book.get("direction"),
-        "source_language": src_book.get("source_language"),
-        "translated_from": src_book.get("source_language"),
+        "language": target_lang,
+        "direction": _target_direction(target_lang),
+        "source_language": src_book.get("language"),
+        "translated_from": src_book.get("language"),
         "source_files": src_book.get("source_files"),
         "stats": src_book.get("stats"),
         "chapters": out_chapters,
@@ -348,9 +394,14 @@ def verify_alignment(src_book: dict, tgt_book: dict) -> list[str]:
 
     for ci, (s, t) in enumerate(zip(sc, tc)):
         tag = f"ch{ci} ({s.get('id')})"
-        for key in ("id", "title", "depth", "volume", "source_ref"):
+        for key in ("id", "depth", "volume", "source_ref"):
             if s.get(key) != t.get(key):
                 problems.append(f"{tag}: {key} {s.get(key)!r} != {t.get(key)!r}")
+        # Chapter titles are translated: alignment requires the slot to be
+        # populated, not literally equal to the source title.
+        if s.get("title"):
+            if not isinstance(t.get("title"), str) or not t["title"].strip():
+                problems.append(f"{tag}: translated title missing")
         if len(s["blocks"]) != len(t["blocks"]):
             problems.append(f"{tag}: block count {len(s['blocks'])} != "
                             f"{len(t['blocks'])}")
@@ -423,6 +474,46 @@ def render_markdown(book: dict) -> str:
     return "\n".join(lines)
 
 
+# ---------------------------------------------------------------- chunks
+
+def split_text_chunks(text: str, limit: int = 1800) -> list[str]:
+    """Split an oversized paragraph into translation-sized pieces.
+
+    Cuts at verse/footnote marker boundaries or sentence punctuation near
+    `limit`, falling back to a whitespace boundary. The exact text is never
+    edited: the source slices only lose the whitespace between pieces, and
+    translated pieces are joined with a single space. Used for huge Qur'an
+    paragraphs that would otherwise exceed a model's output budget.
+    """
+    if len(text) <= limit:
+        return [text]
+    cuts = set()
+    for m in re.finditer(r"\([0-9\u0660-\u0669\u06F0-\u06F9]{1,3}\)", text):
+        cuts.add(m.end())
+    for m in re.finditer(r"[.!?\u061f\u061b\u06d4\u06d5:]\s+", text):
+        cuts.add(m.end())
+    cuts = sorted(c for c in cuts if 0 < c < len(text))
+    pieces: list[str] = []
+    start = 0
+    while len(text) - start > limit:
+        cands = [c for c in cuts if start < c <= start + limit]
+        if cands:
+            cut = max(cands)
+        else:
+            sp = text.rfind(" ", start + 1, start + limit)
+            cut = sp + 1 if sp > start else start + limit
+        piece = text[start:cut].strip()
+        if piece:
+            pieces.append(piece)
+        start = cut
+        while start < len(text) and text[start].isspace():
+            start += 1
+    tail = text[start:].strip()
+    if tail:
+        pieces.append(tail)
+    return pieces or [text]
+
+
 # ---------------------------------------------------------------- run
 
 def load_source(repo: Path) -> tuple[dict, str]:
@@ -438,7 +529,8 @@ def load_source(repo: Path) -> tuple[dict, str]:
 def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
               workers: int = 8, limit: int | None = None,
               max_retries: int = 2, verbose: bool = True,
-              force: bool = False, redo_flags: bool = False) -> int:
+              force: bool = False, redo_flags: bool = False,
+              chunk_chars: int = 1800) -> int:
     if lang not in LANGS:
         raise SystemExit(f"language {lang} not in glossary LANGS {LANGS}")
 
@@ -533,37 +625,122 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
         else:
             print("[translate] every stored segment passes QA")
 
-    # build work list
-    work: list[tuple[int, dict]] = []
+    # Partial translations of oversized blocks are kept separately so an
+    # interrupted run can resume inside one huge surah paragraph without
+    # re-translating completed chunks.
+    chunks_path = out_dir / "chunks.json"
+    chunks: dict[str, dict] = {}
+    if chunks_path.exists():
+        try:
+            chunks = json.loads(chunks_path.read_text(encoding="utf-8"))
+        except Exception:                                 # noqa: BLE001
+            chunks = {}
+    chunk_counts: dict[int, int] = {}
+
+    # Build work units: normal translatable blocks keep their real global
+    # index; an oversized no-footnote paragraph is split at verse/sentence
+    # boundaries into synthetic indexed chunks.
+    work: list[dict] = []
+    next_vkey = 100_000_000
     for ci, ch in enumerate(src_book["chapters"]):
         for bi, blk in enumerate(ch["blocks"]):
             gi = gi_of(src_book, ci, bi)
-            if is_translatable(blk) and gi not in segs:
-                work.append((gi, blk))
+            if not is_translatable(blk) or gi in segs:
+                continue
+            text = blk["text"]
+            if chunk_chars and len(text) > chunk_chars:
+                pieces = split_text_chunks(text, chunk_chars)
+                if len(pieces) > 1:
+                    chunk_counts[gi] = len(pieces)
+                    # Attach each source footnote to the chunk that carries
+                    # its inline (ref) marker (or the last chunk if the note
+                    # has no marker at all).
+                    gfns = list(blk.get("footnotes") or [])
+                    pfns: list[list[dict]] = [[] for _ in pieces]
+                    unmatched = []
+                    for f in gfns:
+                        ref = str(f.get("ref", "")).strip()
+                        try:
+                            ref = str(int(ref))
+                        except ValueError:
+                            pass
+                        target = None
+                        for k, piece in enumerate(pieces):
+                            marks = {str(int(m.group(1)))
+                                     for m in re.finditer(
+                                         r"[(（]\s*([0-9\u0660-\u0669\u06F0-\u06F9]{1,3})\s*[)）]",
+                                         piece)}
+                            if any(str(int(m.group(1))) == ref
+                                   for m in re.finditer(
+                                       r"[(（]\s*([0-9\u0660-\u0669\u06F0-\u06F9]{1,3})\s*[)）]",
+                                       piece)):
+                                target = k
+                                break
+                        if target is None:
+                            unmatched.append(f)
+                        else:
+                            pfns[target].append(f)
+                    if unmatched and pfns:
+                        pfns[-1].extend(unmatched)
+
+                    def combined(idx_pieces):
+                        t = " ".join(
+                            str(chunks[f"{gi}:{k}"]["t"]).strip()
+                            for k in range(len(idx_pieces)))
+                        fns = []
+                        for k in range(len(idx_pieces)):
+                            fns.extend(chunks[f"{gi}:{k}"].get("f") or [])
+                        return {"t": t, "f": fns}
+
+                    missing = [k for k in range(len(pieces))
+                               if f"{gi}:{k}" not in chunks]
+                    if not missing:
+                        segs[gi] = combined(pieces)
+                        for k in range(len(pieces)):
+                            chunks.pop(f"{gi}:{k}", None)
+                    else:
+                        for k in missing:
+                            key = next_vkey
+                            next_vkey += 1
+                            work.append({
+                                "key": key,
+                                "real": gi,
+                                "chunk": k,
+                                "blk": {"type": "p", "text": pieces[k],
+                                        "footnotes": pfns[k]},
+                            })
+                    continue
+            work.append({"key": gi, "real": gi, "chunk": None, "blk": blk})
 
     total_todo = len(work)
     if limit is not None:
         work = work[:limit]
     if verbose:
+        n_split = sum(1 for gi in chunk_counts if gi not in segs)
         print(f"[translate] {src_book['slug']}: {src_lang} -> {lang} | "
               f"{len(segs)} done, {total_todo} remaining"
+              + (f" ({n_split} oversized blocks chunked)" if n_split else "")
               + (f" (limit {len(work)})" if limit else ""))
 
     if not work:
         print("[translate] nothing to do")
+        if chunks:
+            chunks_path.write_text(json.dumps(chunks, ensure_ascii=False),
+                                   encoding="utf-8")
         return 0
 
     # batch by accumulated source length
-    batches: list[list[tuple[int, dict]]] = []
-    cur: list[tuple[int, dict]] = []
+    batches: list[list[dict]] = []
+    cur: list[dict] = []
     size = 0
-    for gi, blk in work:
+    for unit in work:
+        blk = unit["blk"]
         n = len(blk["text"]) + sum(len(f.get("text", ""))
                                    for f in blk.get("footnotes") or [])
         if cur and size + n > batch_chars:
             batches.append(cur)
             cur, size = [], 0
-        cur.append((gi, blk))
+        cur.append(unit)
         size += n
     if cur:
         batches.append(cur)
@@ -577,15 +754,17 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
     failures: list[str] = []
 
     def run_batch(batch):
-        expected = {gi for gi, _ in batch}
-        texts = [b["text"] for _, b in batch]
-        gblock = glossary_block_for(terms, texts)
+        expected = {u["key"] for u in batch}
+        texts = [u["blk"]["text"] for u in batch]
+        gblock = glossary_block_for(terms, texts, lang)
         prompt = (SYSTEM_TEMPLATE
                   .format(src=src_lang, target=lang, glossary=gblock,
                           fixed=fixed_block(terms, lang),
                           style=style_block(policy))
                   + "\n"
-                  + TASK_TEMPLATE.format(payload=payload_for(batch)))
+                  + TASK_TEMPLATE.format(
+                      payload=payload_for([(u["key"], u["blk"])
+                                           for u in batch])))
 
         last_err = None
         for attempt in range(1, max_retries + 1):
@@ -601,18 +780,18 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
                     raise ValueError(f"missing indices {sorted(missing)[:5]}")
                 # QA
                 batch_problems = []
-                for gi, blk in batch:
-                    probs = qa_segment(blk, parsed[gi], lang, terms)
+                for u in batch:
+                    probs = qa_segment(u["blk"], parsed[u["key"]], lang, terms)
                     if probs:
-                        batch_problems.append((gi, probs))
+                        batch_problems.append((u["key"], probs))
                 if verbose and batch_problems:
-                    for gi, probs in batch_problems[:3]:
-                        print(f"  [qa] #{gi}: {'; '.join(probs)[:200]}")
+                    for key, probs in batch_problems[:3]:
+                        print(f"  [qa] #{key}: {'; '.join(probs)[:200]}")
                 if batch_problems and attempt < max_retries:
                     # ask again with the defects spelled out
                     detail = "; ".join(
-                        f"#{gi}: " + ", ".join(p[:80])
-                        for gi, p in batch_problems[:4])
+                        f"#{key}: " + ", ".join(p[:80])
+                        for key, p in batch_problems[:4])
                     prompt = (prompt +
                               f"\n\nYOUR PREVIOUS ATTEMPT HAD DEFECTS: {detail}"
                               "\nFix them and return the corrected JSON array.")
@@ -626,6 +805,13 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
                 continue
         raise RuntimeError(f"batch failed after {max_retries}: {last_err}")
 
+    def save_chunks() -> None:
+        if chunks:
+            chunks_path.write_text(json.dumps(chunks, ensure_ascii=False),
+                                   encoding="utf-8")
+        elif chunks_path.exists():
+            chunks_path.unlink()
+
     done_any = False
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futs = {pool.submit(run_batch, b): b for b in batches}
@@ -636,27 +822,49 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
             except Exception as exc:  # noqa: BLE001
                 with lock:
                     stats["failed"] += len(batch)
-                    failures.append(f"batch@{batch[0][0]}: {exc}")
+                    failures.append(f"batch@{batch[0]['key']}: {exc}")
                 continue
             with lock:
-                segs.update(parsed)
+                touched: set[int] = set()
+                for u in batch:
+                    val = parsed[u["key"]]
+                    if u["chunk"] is None:
+                        segs[u["real"]] = val
+                    else:
+                        chunks[f"{u['real']}:{u['chunk']}"] = {
+                            "t": val["t"], "f": val.get("f", [])}
+                        touched.add(u["real"])
+                for gi in touched:
+                    cnt = chunk_counts.get(gi)
+                    if cnt and all(f"{gi}:{k}" in chunks for k in range(cnt)):
+                        fns = []
+                        for k in range(cnt):
+                            fns.extend(chunks[f"{gi}:{k}"].get("f") or [])
+                        segs[gi] = {
+                            "t": " ".join(
+                                str(chunks[f"{gi}:{k}"]["t"]).strip()
+                                for k in range(cnt)),
+                            "f": fns}
+                        for k in range(cnt):
+                            chunks.pop(f"{gi}:{k}", None)
                 stats["ok"] += len(parsed)
                 stats["retried"] += max(0, attempt - 1)
                 stats["qa_flags"] += len(batch_problems)
                 done_any = True
                 if verbose and stats["ok"] % 200 < len(parsed):
-                    print(f"  [translate] {stats['ok']} segments done, "
+                    print(f"  [translate] {stats['ok']} units done, "
                           f"{stats['failed']} failed, "
                           f"{stats['qa_flags']} QA flags")
-            # persist periodically so a crash keeps progress
-            if stats["ok"] % 100 < len(parsed):
-                seg_path.write_text(
-                    json.dumps({str(k): v for k, v in segs.items()},
-                               ensure_ascii=False), encoding="utf-8")
+            # persist after every batch so a crash/restart keeps progress
+            seg_path.write_text(
+                json.dumps({str(k): v for k, v in segs.items()},
+                           ensure_ascii=False), encoding="utf-8")
+            save_chunks()
 
     seg_path.write_text(
         json.dumps({str(k): v for k, v in segs.items()}, ensure_ascii=False),
         encoding="utf-8")
+    save_chunks()
 
     # assemble output
     if bookio.fingerprint(repo, src_lang) != master_digest:
@@ -664,7 +872,7 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
             "[translate] REFUSED: the Arabic master (content/"
             f"{src_lang}/) changed during the run — dual-layer rule "
             "violated, refusing to publish a translation built on it")
-    out = assemble(src_book, segs)
+    out = assemble(src_book, segs, lang)
     problems = verify_alignment(src_book, out)
     if problems:
         # Never write a misaligned translation: the bilingual pairing would
@@ -709,6 +917,8 @@ def main():
                     help="print coverage and exit")
     ap.add_argument("--force", action="store_true",
                     help="bypass the published-source gate (demonstration only)")
+    ap.add_argument("--chunk-chars", type=int, default=1800,
+                    help="split oversized paragraphs at about this many chars")
     ap.add_argument("--redo-flags", action="store_true",
                     help="re-queue stored segments that fail QA and regenerate "
                          "exactly those (an ordinary re-run skips them)")
