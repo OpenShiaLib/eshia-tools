@@ -370,6 +370,44 @@ def _strip_leading_article(wanted: str) -> list[str]:
     return [x for x in out if len(x.strip()) >= 4]
 
 
+def _inflection_match(wanted: str, folded_tgt: str) -> bool:
+    """Russian declines nouns, so the glossary's citation (nominative) form
+    rarely appears verbatim in the prose: аш-Шариф -> аш-Шарифа,
+    повелитель -> повелителя. The lexical item is the same; only the
+    grammatical case moved.
+
+    Accept when EVERY word of the rendering occurs in the target IN ORDER,
+    allowing the final 1-2 characters of a word to be the inflection.
+    In-order is what keeps this from passing on a translation that merely
+    scattered the same words elsewhere, and the 4-character floor keeps a
+    trimmed stem from degenerating into a trivial match.
+
+    Only applied to `ru` — the one shipped language whose nouns decline.
+    """
+    words = _fold_glossary(wanted).split()
+    if not words:
+        return False
+    pos = 0
+    for w in words:
+        cands = [w]
+        if len(w) >= 6:
+            cands.append(w[:-1])
+        if len(w) >= 7:
+            cands.append(w[:-2])
+        hit = None
+        for c in cands:
+            if len(c) < 4:
+                continue
+            i = folded_tgt.find(c, pos)
+            if i >= 0:
+                hit = (i, len(c))
+                break
+        if hit is None:
+            return False
+        pos = hit[0] + hit[1]
+    return True
+
+
 def _norm_ws(s: str) -> str:
     return re.sub(r"\s+", " ", (s or "")).strip()
 
@@ -449,6 +487,9 @@ def qa_segment(src_blk: dict, tgt: dict, lang: str,
         if not wanted:
             continue
         if _fold_glossary(wanted) in folded_tgt:
+            continue
+        # Russian: same word, different case (see _inflection_match)
+        if lang == "ru" and _inflection_match(wanted, folded_tgt):
             continue
         # accept a glossary form that differs only in a leading article:
         # "the Commander of the Faithful" is legitimately "O Commander of
