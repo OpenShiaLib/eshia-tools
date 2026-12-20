@@ -422,6 +422,22 @@ def _inflection_match(wanted: str, folded_tgt: str) -> bool:
     return True
 
 
+def _num_sep_class(s: str) -> set[str]:
+    """The punctuation joining two numbers in `s`, collapsed to 'dash' or
+    'colon'. Hyphen, en dash and em dash are one class: they are the same
+    range mark in different fonts."""
+    out: set[str] = set()
+    # NOTE: the membership test must list the dashes EXPLICITLY. In a plain
+    # string "\u2010-\u2015" the hyphen is a literal character, not a
+    # range, so the en dash (–) and em dash (—) were not in the set and
+    # every legitimate dash range was reported as a colon.
+    dashes = frozenset("-\u2010\u2011\u2012\u2013\u2014\u2015\u2212")
+    for m in re.finditer(r"\d+\s*([-\u2010-\u2015\u2212:：])\s*\d+",
+                         fold_digit_script(s or "")):
+        out.add("dash" if m.group(1) in dashes else "colon")
+    return out
+
+
 def _norm_ws(s: str) -> str:
     return re.sub(r"\s+", " ", (s or "")).strip()
 
@@ -459,6 +475,19 @@ def qa_segment(src_blk: dict, tgt: dict, lang: str,
             # `{"r": ref, "t": text}` — reading `text` here compared every
             # note against "" and flagged all 202 as digit-corrupt.
             sa, sb = a.get("text") or "", b.get("t") or ""
+            # The SEPARATOR between two numbers carries the meaning: `33-53`
+            # is a range of index entries, `33:53` reads as chapter 33 verse
+            # 53 — a citation the book never made. Digits alone cannot see
+            # this, so compare the separator class too. Dashes are compared
+            # as one class (hyphen/en/em are typography, not meaning).
+            ca, cb = _num_sep_class(sa), _num_sep_class(sb)
+            # Only the colon is meaning-changing. A dash range written out
+            # in words ("Qur'an 279 to 302") still reads as a range; `33:53`
+            # reads as a chapter and verse the book never cited.
+            if ("colon" in ca) != ("colon" in cb):
+                problems.append(
+                    f"footnote {a.get('ref')} range separator "
+                    f"{sorted(ca)} -> {sorted(cb)}: {sb[:60]!r}")
             if DIGIT_RE.findall(fold_digit_script(sa)) != \
                     DIGIT_RE.findall(fold_digit_script(sb)):
                 problems.append(
