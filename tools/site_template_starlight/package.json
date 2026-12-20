@@ -5,6 +5,7 @@
   "private": true,
   "scripts": {
     "prebuild": "node scripts/generate-docs.mjs",
+    "postbuild": "node scripts/postbuild.mjs",
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",

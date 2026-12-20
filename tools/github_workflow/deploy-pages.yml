@@ -1,17 +1,17 @@
 # Build the Astro Starlight webbook and publish it to GitHub Pages.
 #
-# The whole build runs in CI: npm install -> generate-docs.mjs (which reads
-# content/<lang>/ out of the working tree, or .langcache/<lang>/ materialised
-# from a lang/<code> branch) -> astro build -> deploy.
-#
-# Installed by tools/build_site.py for repositories that opt in (the pilot
-# set). Nothing here derives one output from another: the site reads
-# content/<lang>/book.json directly, the same single source as EPUB and PDF.
+# Runs automatically on pushes to `main` OR any orphan `lang/*` translation
+# branch (and on manual workflow_dispatch). Always checks out `main` (which
+# holds `site/`) and materialises every remote `lang/<code>` branch into
+# `.langcache/<code>/` before running `npm run build`, so all translated
+# languages are published automatically with zero manual intervention.
 name: Build and deploy to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - 'lang/*'
   workflow_dispatch:
 
 permissions:
@@ -28,8 +28,31 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out
+      - name: Check out main
         uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Materialise orphan language branches
+        id: langs
+        run: |
+          git fetch --no-tags --depth=1 origin '+refs/heads/lang/*:refs/remotes/origin/lang/*' || true
+          rm -rf .langcache
+          mkdir -p .langcache
+          fetched=""
+          for ref in $(git for-each-ref --format='%(refname:short)' refs/remotes/origin/lang/); do
+            code="${ref#origin/lang/}"
+            if [ -d "content/$code" ]; then
+              echo "Skipping $code (already present in working tree content/$code)"
+              continue
+            fi
+            mkdir -p ".langcache/$code"
+            git archive "$ref" "content/$code" | tar -x --strip-components=2 -C ".langcache/$code"
+            fetched="$fetched $code"
+          done
+          fetched="$(echo "$fetched" | xargs || true)"
+          echo "fetched=$fetched" >> "$GITHUB_OUTPUT"
+          echo "Materialised orphan language branches: ${fetched:-(none)}"
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -45,11 +68,28 @@ jobs:
         run: npm run build
         env:
           ESHIA_REPO: ${{ github.workspace }}
+          NODE_OPTIONS: --max-old-space-size=6144
 
-      - name: Verify the build produced something
+      - name: Verify the build and all fetched languages
         run: |
           test -f site/dist/index.html || { echo "site/dist/index.html missing"; exit 1; }
           echo "pages: $(find site/dist -name '*.html' | wc -l)"
+          FETCHED="${{ steps.langs.outputs.fetched }}"
+          if [ -n "$FETCHED" ]; then
+            node -e '
+              const fs = require("node:fs");
+              const data = JSON.parse(fs.readFileSync("site/src/data/locales.json", "utf8"));
+              const fetched = (process.env.FETCHED || "").split(/\s+/).filter(Boolean);
+              const missing = fetched.filter((c) => !data.locales?.[c]?.available);
+              if (missing.length) {
+                console.error("Orphan branches failed to load as translated:", missing);
+                process.exit(1);
+              }
+              console.log("Verified all materialised orphan languages:", fetched.join(", "));
+            '
+          fi
+        env:
+          FETCHED: ${{ steps.langs.outputs.fetched }}
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

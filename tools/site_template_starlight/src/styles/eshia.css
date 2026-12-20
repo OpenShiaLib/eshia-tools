@@ -1,24 +1,83 @@
 /* Eshia webbook — presentation only.
    Text lives in content/<lang>/book.json; nothing here changes wording. */
 
-/* ---- Arabic/Persian prose ------------------------------------------- */
-/* Arabic: Noto Naskh Arabic first — a clear naskh that stays legible at
-   print sizes. Amiri's naskh is elegant but too thin to read comfortably,
-   which is what made the Arabic pages hard to read.
-   Persian keeps its existing stack (Vazirmatn is reached for پ چ ژ گ,
-   which neither Arabic face carries) — unchanged on purpose. */
+/* ---- Typography across all 12 scripts ------------------------------- */
 html[lang='ar'] .sl-markdown-content {
   font-family: 'Noto Naskh Arabic', 'Amiri', serif;
+  font-size: 1.15rem;
+  line-height: 2.05;
+  text-align: justify;
+  text-justify: inter-word;
+  hyphens: none;
 }
-html[lang='fa'] .sl-markdown-content,
-html[lang='ur'] .sl-markdown-content {
-  font-family: 'Amiri', 'Noto Naskh Arabic', 'Vazirmatn', serif;
-  font-size: 1.12rem;
+
+html[lang='fa'] .sl-markdown-content {
+  font-family: 'Vazirmatn', 'Noto Naskh Arabic', sans-serif;
+  font-size: 1.05rem;
   line-height: 2;
   text-align: justify;
   text-justify: inter-word;
   hyphens: none;
 }
+
+html[lang='ur'] .sl-markdown-content {
+  font-family: 'Amiri', 'Noto Naskh Arabic', serif;
+  font-size: 1.16rem;
+  line-height: 2.1;
+  text-align: justify;
+  text-justify: inter-word;
+  hyphens: none;
+}
+
+html[lang='hi'] .sl-markdown-content {
+  font-family: 'Noto Serif Devanagari', 'Noto Serif', serif;
+  font-size: 1.08rem;
+  line-height: 1.9;
+}
+
+html[lang='zh'] .sl-markdown-content {
+  font-family: 'Noto Serif SC', 'Noto Serif', serif;
+  font-size: 1.06rem;
+  line-height: 1.95;
+  line-break: strict;
+  overflow-wrap: anywhere;
+}
+
+html[lang='ja'] .sl-markdown-content {
+  font-family: 'Noto Serif JP', 'Noto Serif', serif;
+  font-size: 1.04rem;
+  line-height: 1.95;
+  line-break: strict;
+  overflow-wrap: anywhere;
+}
+
+html[lang='en'] .sl-markdown-content,
+html[lang='fr'] .sl-markdown-content,
+html[lang='es'] .sl-markdown-content,
+html[lang='pt'] .sl-markdown-content,
+html[lang='ru'] .sl-markdown-content,
+html[lang='id'] .sl-markdown-content {
+  font-family: 'Noto Serif', Georgia, serif;
+  font-size: 1.05rem;
+  line-height: 1.82;
+}
+
+/* Also apply script-matched font to Starlight hero/headings */
+html[lang='ar'] .hero h1,
+html[lang='ar'] .sl-markdown-content h1,
+html[lang='ar'] .sl-markdown-content h2,
+html[lang='ar'] .sl-markdown-content h3 {
+  font-family: 'Noto Naskh Arabic', 'Amiri', serif;
+}
+html[lang='fa'] .hero h1,
+html[lang='fa'] .sl-markdown-content h1,
+html[lang='fa'] .sl-markdown-content h2,
+html[lang='fa'] .sl-markdown-content h3 {
+  font-family: 'Vazirmatn', 'Noto Naskh Arabic', sans-serif;
+}
+html[lang='ja'] .hero h1 { font-family: 'Noto Serif JP', serif; }
+html[lang='zh'] .hero h1 { font-family: 'Noto Serif SC', serif; }
+html[lang='hi'] .hero h1 { font-family: 'Noto Serif Devanagari', serif; }
 
 /* headings must not be split from their first line */
 .sl-markdown-content h1,
@@ -30,13 +89,10 @@ html[lang='ur'] .sl-markdown-content {
 }
 
 .sl-markdown-content p {
-  margin-block: 0.7em;
+  margin-block: 0.75em;
   orphans: 3;
   widows: 3;
 }
-
-/* Print page markers are not rendered on the web — see AGENTS.md
-   "flow invariance". Their styling used to live here. */
 
 /* ---- separators between units (hadith, entries) --------------------- */
 .sl-markdown-content hr {
@@ -57,7 +113,7 @@ html[lang='ur'] .sl-markdown-content {
 }
 .sl-markdown-content sup a {
   text-decoration: none;
-  padding-inline: 0.1em;
+  padding-inline: 0.12em;
 }
 
 /* ---- right-to-left pages: mirror the reading order ------------------- */
@@ -66,29 +122,24 @@ html[dir='rtl'] .sl-markdown-content {
 }
 html[dir='rtl'] .sl-markdown-content a {
   text-decoration: underline;
-  text-underline-offset: 0.2em;
+  text-underline-offset: 0.22em;
 }
 
-/* notes attached to a chapter heading (verse references) — visible, because
-   they have no in-text marker to link from */
+/* notes attached to a chapter heading (verse references) */
 .eshia-heading-notes {
   font-size: 0.9em;
   color: var(--sl-color-gray-2);
   border-inline-start: 2px solid var(--sl-color-accent);
-  padding-inline-start: .8rem;
-  margin-block: -.5rem 1.5rem;
+  padding-inline-start: 0.85rem;
+  margin-block: -0.4rem 1.5rem;
 }
-.eshia-heading-notes p { margin: .15rem 0; }
+.eshia-heading-notes p { margin: 0.15rem 0; }
 
-/* the label above a chapter's note block — the reference apparatus of the
-   source edition, shown because it was printed in the margin and has no
-   in-text marker to link from */
 .eshia-notes-label {
   font-weight: 600;
   color: var(--sl-color-gray-1);
 }
 
-/* a figure taken from content/<lang>/media/ (build_site.write_media) */
 .eshia-figure {
   display: block;
   max-width: min(100%, 26rem);
@@ -97,21 +148,197 @@ html[dir='rtl'] .sl-markdown-content a {
   margin-block: 1.5rem;
 }
 
-/* ---- multi-script translated pages ----------------------------------- */
-html[lang='hi'] .sl-markdown-content {
-  font-family: 'Noto Serif Devanagari', 'Noto Serif', serif;
+/* ---- Book Home Page: Language Switcher Bar -------------------------- */
+.eshia-lang-bar {
+  margin-block: 0 1.5rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.75rem;
+  background: var(--sl-color-bg-nav);
+  text-align: start;
 }
-html[lang='zh'] .sl-markdown-content {
-  font-family: 'Noto Serif SC', 'Noto Serif', serif;
+.eshia-lang-bar-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--sl-color-gray-2);
+  margin: 0 0 0.65rem 0;
+  letter-spacing: 0.01em;
 }
-html[lang='en'] .sl-markdown-content,
-html[lang='fr'] .sl-markdown-content,
-html[lang='es'] .sl-markdown-content,
-html[lang='pt'] .sl-markdown-content,
-html[lang='ru'] .sl-markdown-content,
-html[lang='id'] .sl-markdown-content {
-  font-family: 'Noto Serif', serif;
+.eshia-lang-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
 }
-html[lang='ja'] .sl-markdown-content {
-  font-family: 'Noto Serif JP', 'Noto Serif', serif;
+.sl-markdown-content a.eshia-lang-pill,
+.eshia-lang-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.32rem 0.78rem;
+  border-radius: 999px;
+  border: 1px solid var(--sl-color-gray-5);
+  background: var(--sl-color-bg);
+  color: var(--sl-color-text);
+  font-size: 0.88rem;
+  line-height: 1.4;
+  text-decoration: none !important;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.sl-markdown-content a.eshia-lang-pill:hover {
+  border-color: var(--sl-color-accent);
+  color: var(--sl-color-text-accent);
+  background: var(--sl-color-accent-low);
+}
+.sl-markdown-content a.eshia-lang-pill.is-active,
+.eshia-lang-pill.is-active {
+  background: var(--sl-color-accent);
+  border-color: var(--sl-color-accent);
+  color: var(--sl-color-black);
+  font-weight: 700;
+  pointer-events: none;
+}
+
+/* ---- Book Home Page: Disclaimer Banner ------------------------------ */
+.eshia-notice-banner {
+  margin-block: 0 1.75rem;
+  padding: 0.9rem 1.15rem;
+  border-inline-start: 3px solid var(--sl-color-accent);
+  border-radius: 0.45rem;
+  background: var(--sl-color-bg-sidebar);
+  color: var(--sl-color-gray-2);
+  font-size: 0.92rem;
+  line-height: 1.75;
+  text-align: start;
+}
+.eshia-notice-banner p {
+  margin: 0;
+}
+.eshia-notice-banner a {
+  display: inline-block;
+  margin-inline-start: 0.5rem;
+  font-weight: 600;
+}
+
+/* ---- Book Home Page: Full Table of Contents ------------------------- */
+.eshia-toc-section {
+  margin-block: 1.5rem 2.5rem;
+  text-align: start;
+}
+.eshia-toc-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--sl-color-gray-5);
+}
+.eshia-toc-header h2 {
+  margin: 0 !important;
+  font-size: 1.25rem;
+  border: 0;
+}
+.eshia-toc-filter {
+  width: min(100%, 20rem);
+  padding: 0.42rem 0.8rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--sl-color-gray-5);
+  background: var(--sl-color-bg);
+  color: var(--sl-color-text);
+  font-size: 0.9rem;
+  font-family: inherit;
+}
+.eshia-toc-filter:focus {
+  outline: 2px solid var(--sl-color-accent);
+  outline-offset: 1px;
+}
+.eshia-toc-grid {
+  list-style: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.5rem 0.75rem;
+}
+.eshia-toc-grid li {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.eshia-toc-grid li.eshia-toc-major {
+  grid-column: 1 / -1;
+  margin-top: 0.75rem !important;
+}
+.sl-markdown-content a.eshia-toc-link {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.52rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--sl-color-gray-6, var(--sl-color-gray-5));
+  background: var(--sl-color-bg-nav);
+  color: var(--sl-color-text);
+  text-decoration: none !important;
+  font-size: 0.94rem;
+  line-height: 1.5;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+}
+.sl-markdown-content a.eshia-toc-link:hover {
+  border-color: var(--sl-color-accent);
+  background: var(--sl-color-accent-low);
+  color: var(--sl-color-text-accent);
+}
+.eshia-toc-major > a.eshia-toc-link {
+  font-weight: 700;
+  font-size: 1rem;
+  border-inline-start: 3px solid var(--sl-color-accent);
+  background: var(--sl-color-bg-sidebar);
+}
+.eshia-toc-num {
+  flex: 0 0 auto;
+  font-size: 0.78rem;
+  color: var(--sl-color-gray-3);
+  font-variant-numeric: tabular-nums;
+  min-width: 1.8em;
+}
+.eshia-toc-title {
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Untranslated Language Stub Card -------------------------------- */
+.eshia-stub-card {
+  margin-block: 1rem 2rem;
+  padding: 1.25rem 1.4rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.75rem;
+  background: var(--sl-color-bg-nav);
+  text-align: start;
+}
+.eshia-stub-card p {
+  margin: 0 0 1rem 0;
+}
+.sl-markdown-content a.eshia-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 1.1rem;
+  border-radius: 999px;
+  background: var(--sl-color-accent);
+  color: var(--sl-color-black);
+  font-weight: 700;
+  text-decoration: none !important;
+}
+.sl-markdown-content a.eshia-primary-btn:hover {
+  opacity: 0.9;
+}
+
+/* Splash hero polish: tighter vertical rhythm so languages & TOC sit above the fold */
+.hero {
+  padding-block: clamp(1.5rem, 4vw, 3rem) !important;
+}
+.hero .tagline {
+  font-size: clamp(0.95rem, 1.5vw, 1.1rem);
+  color: var(--sl-color-gray-2);
 }
