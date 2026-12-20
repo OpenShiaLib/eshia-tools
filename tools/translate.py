@@ -472,12 +472,18 @@ def assemble(src_book: dict, segs: dict[int, dict],
                             for k, f in enumerate(blk["footnotes"])]
             blocks.append(new)
         title = ch.get("title", "")
+        # The chapter title is whatever HEADING duplicates it — usually block
+        # 0, but a chapter that opens with a frontispiece image (Nahj's title
+        # page does) put the heading at index 1, and the old block-0-only
+        # test left that title untranslated: the PDF title page then set the
+        # Arabic title in a Latin-only font and printed nothing.
         src_blocks = ch.get("blocks") or []
-        if (src_blocks and src_blocks[0].get("type") == "h"
-                and src_blocks[0].get("text") == title):
-            tr = segs.get(gi_of(src_book, ci, 0))
-            if tr and str(tr.get("t", "")).strip():
-                title = str(tr["t"]).strip()
+        for bi, sb in enumerate(src_blocks):
+            if (sb.get("type") == "h" and sb.get("text") == title):
+                tr = segs.get(gi_of(src_book, ci, bi))
+                if tr and str(tr.get("t", "")).strip():
+                    title = str(tr["t"]).strip()
+                break
         out_chapters.append({**ch, "title": title, "blocks": blocks})
 
     return {
