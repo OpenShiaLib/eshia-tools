@@ -392,9 +392,17 @@ def build(repo: Path, lang: str, version: str, book: dict | None = None) -> Path
         for cid, _t, xhtml in chapters_doc:
             z.writestr(f"OEBPS/{cid}.xhtml", xhtml,
                        compress_type=zipfile.ZIP_DEFLATED)
+        # Figures belong to the SOURCE layer: the Arabic master ships
+        # content/ar/media/, and a translation has no media of its own.
+        # Resolving under the TARGET language made every translated EPUB
+        # declare the two figures in the manifest and then omit the bytes —
+        # epubcheck failed with "could not be found" for all of them.
+        img_langs = [book.get("source_language") or "ar", lang]
         for media, name in images.items():
-            src = repo / "content" / lang / media
-            if src.exists():
+            src = next((repo / "content" / l / media
+                        for l in dict.fromkeys(img_langs)
+                        if (repo / "content" / l / media).exists()), None)
+            if src is not None:
                 z.write(str(src), f"OEBPS/images/{name}",
                         compress_type=zipfile.ZIP_DEFLATED)
 
