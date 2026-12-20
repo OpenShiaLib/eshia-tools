@@ -30,10 +30,11 @@ import translate as T  # noqa: E402
 MARK = re.compile(r"\((\d{1,3})(?:\)|(?=\s|$))")
 DIGITS = re.compile(r"\d+")
 # chapter/sermon/letter numbering as the source writes it: "1- ", "53- ".
-# The target may render the separator as "." ("4. From a sermon...") and may
-# use Persian numerals (۵۰-) — compare the NUMBER VALUE, never the numeral
-# script or the dash style.
-NUM_TITLE = re.compile(r"^\s*(\d+)\s*[-.．]")
+# Targets legitimately re-style the separator — "4. From a sermon...", the
+# French em dash "65 —", the Urdu full stop "2۔" — and may use Persian
+# numerals (۵۰-). Compare the NUMBER VALUE, never the numeral script or the
+# punctuation; the separator may also be absent ("65 Et de son sermon").
+NUM_TITLE = re.compile(r"^\s*(\d+)(?:\s*[-.．—–۔・•]|\s|$)")
 
 
 def check(src: dict, tgt: dict, lang: str) -> tuple[dict, list[str]]:

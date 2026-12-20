@@ -323,14 +323,34 @@ _FOLD_TABLE = str.maketrans({
 })
 
 
-_LEADING_ARTICLE = re.compile(r"^(?:al[-\u200c ]|the\s+|an?\s+)", re.I)
+# Articles a glossary rendering may carry that the running text drops or
+# contracts away. French contracts them onto the preposition instead
+# ("le Messager" -> "du Messager", "les Parjures" -> "des Parjures"), so the
+# bare noun phrase is what actually appears; the same holds for Spanish
+# "del Sagrado Coran" and for English after a vocative ("O Commander of the
+# Faithful"). Only the ARTICLE may differ — the lexical content must match.
+_LEADING_ARTICLE = re.compile(
+    r"^(?:al[-\u200c ]|the\s+|an?\s+"
+    r"|le\s+|la\s+|les\s+|l[’']"
+    r"|el\s+|los\s+|las\s+|un\s+|una\s+"
+    r"|o\s+|os\s+|as\s+|um\s+|uma\s+"
+    r"|der\s+|die\s+|das\s+|il\s+|lo\s+)", re.I)
 
 
 def _strip_leading_article(wanted: str) -> list[str]:
-    """`wanted` with its leading article removed, once and twice."""
-    once = _LEADING_ARTICLE.sub("", wanted, count=1)
-    twice = _LEADING_ARTICLE.sub("", once, count=1)
-    return [once, twice]
+    """`wanted` minus its leading article, once and twice, with the
+    apostrophated forms (`l'Ahl`) folded too."""
+    out = []
+    cur = wanted
+    for _ in range(2):
+        nxt = _LEADING_ARTICLE.sub("", cur, count=1)
+        if nxt == cur:
+            break
+        out.append(nxt)
+        cur = nxt
+    # `l'Ahl al-Bayt` -> `Ahl al-Bayt` (apostrophe is stripped by the fold)
+    out.append(re.sub(r"^l[’']", "", wanted))
+    return [x for x in out if len(x.strip()) >= 4]
 
 
 def _norm_ws(s: str) -> str:
