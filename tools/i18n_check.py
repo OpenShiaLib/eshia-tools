@@ -34,7 +34,10 @@ DIGITS = re.compile(r"\d+")
 # French em dash "65 —", the Urdu full stop "2۔" — and may use Persian
 # numerals (۵۰-). Compare the NUMBER VALUE, never the numeral script or the
 # punctuation; the separator may also be absent ("65 Et de son sermon").
-NUM_TITLE = re.compile(r"^\s*(\d+)(?:\s*[-.．—–۔・•]|\s|$)")
+# dash family: ASCII -, U+2010..U+2015 (‐‑‒–—―), U+2212 −, U+FF0D －,
+# U+30FC ー (Japanese), plus . ．۔ ・ •
+NUM_TITLE = re.compile(
+    r"^\s*(\d+)(?:\s*[-.\u2010-\u2015\u2212\uFF0D\u30FC\uFF0E\u06D4\u30FB\u2022]|\s|$)")
 
 
 def check(src: dict, tgt: dict, lang: str) -> tuple[dict, list[str]]:

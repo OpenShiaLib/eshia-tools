@@ -390,7 +390,13 @@ def _inflection_match(wanted: str, folded_tgt: str) -> bool:
     scattered the same words elsewhere, and the 4-character floor keeps a
     trimmed stem from degenerating into a trivial match.
 
-    Only applied to `ru` — the one shipped language whose nouns decline.
+    Hindi does the same before a postposition: शपथभंग करने वालों की ख़बर
+    (oblique) vs the citation form शपथभंग करने वाले — and forcing the
+    citation form there would be ungrammatical.
+
+    Applied to `ru` and `hi`, the two shipped languages whose nouns/adjectives
+    inflect. Devanagari matras are separate code points, so the trim
+    thresholds are counted loosely and the floor is 3 characters.
     """
     words = _fold_glossary(wanted).split()
     if not words:
@@ -398,13 +404,13 @@ def _inflection_match(wanted: str, folded_tgt: str) -> bool:
     pos = 0
     for w in words:
         cands = [w]
-        if len(w) >= 6:
+        if len(w) >= 4:
             cands.append(w[:-1])
-        if len(w) >= 7:
+        if len(w) >= 5:
             cands.append(w[:-2])
         hit = None
         for c in cands:
-            if len(c) < 4:
+            if len(c) < 3:
                 continue
             i = folded_tgt.find(c, pos)
             if i >= 0:
@@ -502,8 +508,9 @@ def qa_segment(src_blk: dict, tgt: dict, lang: str,
             continue
         if _fold_glossary(wanted) in folded_tgt:
             continue
-        # Russian: same word, different case (see _inflection_match)
-        if lang == "ru" and _inflection_match(wanted, folded_tgt):
+        # Russian/Hindi: same word, different grammatical case
+        # (see _inflection_match)
+        if lang in ("ru", "hi") and _inflection_match(wanted, folded_tgt):
             continue
         # accept a glossary form that differs only in a leading article:
         # "the Commander of the Faithful" is legitimately "O Commander of
