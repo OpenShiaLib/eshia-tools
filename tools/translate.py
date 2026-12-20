@@ -54,6 +54,10 @@ in the form given. Deviation is a defect.
 glossary's transliteration where one is given.
 5. Preserve every number, every footnote reference written like (1), and any \
 leading hadith number such as "10-".
+5a. A PARENTHESISED NUMBER IS TEXT: `(021)`, `(0098311)`, `(1407)` are
+an area code, a country code, a year — copy them exactly. Do NOT delete
+one because you cannot find a footnote for it; only a marker that the
+SOURCE omits may be absent from your output.
 5b. FOOTNOTES: a note given in "f" belongs to the block. Copy it into "f" \
 unchanged in count and ref. It is referenced INLINE only when the source \
 text itself contains a marker like (1). If the source text contains NO such \
@@ -276,9 +280,13 @@ _FW_MARKER_TABLE = str.maketrans("０１２３４５６７８９（）", "012345
 
 
 def normalize_fullwidth_markers(s: str) -> str:
+    """Full-width `（１）` -> ASCII `(1)`, whitespace inside the parens
+    collapsed. The DIGITS ARE COPIED, never passed through int(): that
+    turned the area code `(021)` into `(21)`, after which
+    strip_invented_markers saw a number the source does not have and
+    deleted it — losing the Tehran area code from every Chinese build."""
     s = (s or "").translate(_FW_MARKER_TABLE)
-    return re.sub(r"\(\s*(\d{1,3})\s*\)",
-                  lambda m: f"({int(m.group(1))})", s)
+    return re.sub(r"\(\s*(\d{1,3})\s*\)", r"(\1)", s)
 
 
 def normalize_number_separator(s: str) -> str:
@@ -471,7 +479,13 @@ def qa_segment(src_blk: dict, tgt: dict, lang: str,
     src_marks = MARKER_RE.findall(fold_digit_script(src_text))
     tgt_marks = MARKER_RE.findall(fold_digit_script(tgt_text))
     if src_marks != tgt_marks:
-        problems.append(f"footnote markers {src_marks} -> {tgt_marks}")
+        # With no note attached, `(021)` is not a footnote marker at all —
+        # it is an area code in the publisher's contact block. Calling it a
+        # "footnote marker" in the retry hint read as "there is no footnote,
+        # so delete it", and the model deleted it four times running.
+        label = ("footnote markers" if (src_blk.get("footnotes") or [])
+                 else "parenthesised numbers")
+        problems.append(f"{label} {src_marks} -> {tgt_marks}")
 
     # 3. untranslated leftovers in non-Arabic-script targets
     if lang in NON_ARABIC_SCRIPT:
@@ -500,10 +514,14 @@ def qa_segment(src_blk: dict, tgt: dict, lang: str,
         problems.append(f"glossary miss: {h['source']} -> {wanted!r}")
 
     # 5. catastrophic failure signals
-    # A hikma heading is literally `1-`; a faithful `1-` is not "empty".
-    # Only a short target over a REAL source is a lost translation.
-    if not tgt_text.strip() or (len(tgt_text.strip()) < 3
-                                and len(src_text.strip()) >= 3):
+    # Short is not the same as lost. A hikma heading is literally `1-`, and
+    # a single Arabic word becomes TWO characters in Chinese (أهل البیت ->
+    # 圣裔, الموت -> 死亡) — a faithful translation, not a truncation. Flag
+    # only an actually empty target, or a 1-2 character target standing for
+    # a source five times its length, which is what a dropped translation
+    # looks like.
+    _t, _s = len(tgt_text.strip()), len(src_text.strip())
+    if not tgt_text.strip() or (_t < 3 and _s > _t * 5):
         problems.append("empty/near-empty translation")
     if tgt_text.strip().startswith(("[", "{", "```")):
         problems.append("looks like raw JSON leaked into text")
