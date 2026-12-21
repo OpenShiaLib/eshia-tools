@@ -36,10 +36,10 @@ terms:
       es: "tawhid"
       pt: "tawhid"
       ru: "таухид"
-      zh: "认主独一 (tawhid)"
-      hi: "तौहीद (tawhid)"
+      zh: "认主独一"
+      hi: "तौहीद"
       ur: "توحید"
-      ja: "タウヒード (tawhid)"
+      ja: "タウヒード"
       id: "tauhid"
 
   - source: التشبیه
@@ -53,10 +53,10 @@ terms:
       es: "tashbih"
       pt: "tashbih"
       ru: "ташбих"
-      zh: "拟人论 (tashbih)"
-      hi: "तश्बीह (tashbih)"
+      zh: "拟人论"
+      hi: "तश्बीह"
       ur: "تشبیہ"
-      ja: "タシュビーフ (tashbih)"
+      ja: "タシュビーフ"
       id: "tasybih"
 
   - source: العدل
@@ -70,10 +70,10 @@ terms:
       es: "justicia divina"
       pt: "justiça divina"
       ru: "божественная справедливость"
-      zh: "神的公正 (divine justice)"
-      hi: "दैविक न्याय (divine justice)"
+      zh: "神的公正"
+      hi: "दैविक न्याय"
       ur: "عدالتِ الٰہی"
-      ja: "神の公正 (divine justice)"
+      ja: "神の公正"
       id: "keadilan ilahi"
 
   - source: الإمامة
@@ -87,10 +87,10 @@ terms:
       es: "Imamato"
       pt: "Imamato"
       ru: "имамат"
-      zh: "伊玛目职位 (Imamate)"
-      hi: "इमामत (Imamate)"
+      zh: "伊玛目职位"
+      hi: "इमामत"
       ur: "امامت"
-      ja: "イマーム制 (imamate)"
+      ja: "イマーム制"
       id: "imamah"
 
   - source: الواجب
@@ -104,10 +104,10 @@ terms:
       es: "obligatorio"
       pt: "obrigatório"
       ru: "обязательный"
-      zh: "当然的 (obligatory)"
-      hi: "अनिवार्य (obligatory)"
+      zh: "当然的"
+      hi: "अनिवार्य"
       ur: "واجب"
-      ja: "義務的 (obligatory)"
+      ja: "義務的"
       id: "wajib"
 
   - source: الممتنع
@@ -121,10 +121,10 @@ terms:
       es: "imposible"
       pt: "impossível"
       ru: "невозможный"
-      zh: "不可能的 (impossible)"
-      hi: "असंभव (impossible)"
+      zh: "不可能的"
+      hi: "असंभव"
       ur: "ناممکن"
-      ja: "不可能 (impossible)"
+      ja: "不可能"
       id: "mustahil"
 
   # -- Qur'an / Qur'anic citation ----------------------------------------
@@ -140,8 +140,8 @@ terms:
       es: "el Sagrado Corán"
       pt: "o Sagrado Alcorão"
       ru: "Священный Коран"
-      zh: "古兰经 (the Holy Qur'an)"
-      hi: "पवित्र क़ुरान (the Holy Qur'an)"
+      zh: "古兰经"
+      hi: "पवित्र क़ुरान"
       ur: "قرآن کریم"
       ja: "聖クルアーン"
       id: "Al-Qur'an"
@@ -157,10 +157,10 @@ terms:
       es: "versículo"
       pt: "versículo"
       ru: "аят"
-      zh: "经文 (verse)"
-      hi: "आयत (verse)"
+      zh: "经文"
+      hi: "आयत"
       ur: "آیت"
-      ja: "節 (verse)"
+      ja: "節"
       id: "ayat"
 
   # -- hadith terminology --------------------------------------------------
@@ -175,10 +175,10 @@ terms:
       es: "hadiz"
       pt: "hadith"
       ru: "хадис"
-      zh: "圣训 (hadith)"
-      hi: "हदीस (hadith)"
+      zh: "圣训"
+      hi: "हदीस"
       ur: "حدیث"
-      ja: "ハディース (hadith)"
+      ja: "ハディース"
       id: "hadis"
 
   - source: روایت
@@ -192,10 +192,10 @@ terms:
       es: "relato"
       pt: "relato"
       ru: "сообщение"
-      zh: "传述 (report)"
-      hi: "विवरण (report)"
+      zh: "传述"
+      hi: "विवरण"
       ur: "روایت"
-      ja: "伝承 (report)"
+      ja: "伝承"
       id: "riwayat"
 
   - source: سند
@@ -209,10 +209,10 @@ terms:
       es: "isnad"
       pt: "isnad"
       ru: "иснад"
-      zh: "传述链 (isnad)"
-      hi: "इस्नाद (isnad)"
+      zh: "传述链"
+      hi: "इस्नाद"
       ur: "سند"
-      ja: "イスナード (isnad)"
+      ja: "イスナード"
       id: "isnad"
 
   # -- formulae that must stay uniform -------------------------------------
@@ -392,10 +392,10 @@ terms:
       es: "as-Saduq"
       pt: "as-Saduq"
       ru: "ас-Садук"
-      zh: "萨杜格 (al-Saduq)"
-      hi: "अस-सदूक़ (al-Saduq)"
+      zh: "萨杜格"
+      hi: "अस-सदूक़"
       ur: "صدوق"
-      ja: "サドゥーク (al-Saduq)"
+      ja: "サドゥーク"
       id: "as-Saduq"
 
   - source: علی بن بابویه
@@ -409,10 +409,10 @@ terms:
       es: "Ali ibn Bābawayh"
       pt: "Ali ibn Bābawayh"
       ru: "Али ибн Бабавайх"
-      zh: "阿里·伊本·巴巴瓦伊 (Ali ibn Babawayh)"
-      hi: "अली इब्न बाबवायह (Ali ibn Babawayh)"
+      zh: "阿里·伊本·巴巴瓦伊"
+      hi: "अली इब्न बाबवायह"
       ur: "علی بن بابویہ"
-      ja: "アリー・イブン・バーバワイフ (Ali ibn Babawayh)"
+      ja: "アリー・イブン・バーバワイフ"
       id: "Ali ibn Babawayh"
 
   - source: شیخ کلینی
@@ -426,10 +426,10 @@ terms:
       es: "al-Kulayni"
       pt: "al-Kulayni"
       ru: "аль-Кулейни"
-      zh: "库莱尼 (al-Kulayni)"
-      hi: "अल-कुलैनी (al-Kulayni)"
+      zh: "库莱尼"
+      hi: "अल-कुलैनी"
       ur: "کلینی"
-      ja: "クリーニー (al-Kulayni)"
+      ja: "クリーニー"
       id: "al-Kulayni"
 
   - source: شیخ طوسی
@@ -443,10 +443,10 @@ terms:
       es: "al-Tusi"
       pt: "al-Tusi"
       ru: "ат-Туси"
-      zh: "图西 (al-Tusi)"
-      hi: "अत-तूसी (al-Tusi)"
+      zh: "图西"
+      hi: "अत-तूसी"
       ur: "طوسی"
-      ja: "トゥースィー (al-Tusi)"
+      ja: "トゥースィー"
       id: "al-Tusi"
 
   - source: علامه مجلسی
@@ -460,10 +460,10 @@ terms:
       es: "al-Majlisi"
       pt: "al-Majlisi"
       ru: "аль-Маджлиси"
-      zh: "马吉西 (al-Majlisi)"
-      hi: "अल-मजलिसी (al-Majlisi)"
+      zh: "马吉西"
+      hi: "अल-मजलिसी"
       ur: "مجلسی"
-      ja: "マジュリシー (al-Majlisi)"
+      ja: "マジュリシー"
       id: "al-Majlisi"
 
   # -- the collection's own framing ----------------------------------------
@@ -478,7 +478,7 @@ terms:
       es: "los Ahl al-Bayt (la Familia del Profeta)"
       pt: "os Ahl al-Bayt (a Família do Profeta)"
       ru: "ахль аль-бейт (семья Пророка)"
-      zh: "圣裔 (Ahl al-Bayt，先知之家)"
+      zh: "圣裔"
       hi: "अहल-ए-बैत (पैगंबर का परिवार)"
       ur: "اہلِ بیت"
       ja: "アフル・アル＝バイト（預言者の家系）"
@@ -505,7 +505,7 @@ terms:
       zh: "信士的长官"
       hi: "मोमिनों का अमीर"
       ur: "امیرالمؤمنین"
-      ja: "信者の長 (Commander of the Faithful)"
+      ja: "信者の長"
       id: "Amirul Mukminin"
 
   - source: رسول الله
@@ -539,8 +539,8 @@ terms:
       es: "Hégira"
       pt: "Hégira"
       ru: "хиджра"
-      zh: "希吉拉 (Hijra)"
-      hi: "हिजरत (Hijra)"
+      zh: "希吉拉"
+      hi: "हिजरत"
       ur: "ہجرت"
       ja: "ヒジュラ (聖遷)"
       id: "Hijrah"
@@ -558,10 +558,10 @@ terms:
       es: "la Era de la Ignorancia"
       pt: "a Era da Ignorância"
       ru: "Эпоха невежества"
-      zh: "蒙昧时代 (Jahiliyya)"
-      hi: "अज्ञान काल (Jahiliyya)"
+      zh: "蒙昧时代"
+      hi: "अज्ञान काल"
       ur: "دورِ جہالت"
-      ja: "ジャーヒーリーヤ時代 (Jahiliyya)"
+      ja: "ジャーヒーリーヤ時代"
       id: "zaman jahiliah"
 
   - source: القرآن المبين
@@ -595,11 +595,11 @@ terms:
       fr: "le Mois Sourd (al-Shahr al-Asamm)"
       es: "el Mes Sordo (al-Shahr al-Asamm)"
       pt: "o Mês Surdo (al-Shahr al-Asamm)"
-      ru: "Глухой месяц (al-Shahr al-Asamm)"
-      zh: "聋月 (al-Shahr al-Asamm)"
-      hi: "बहरा महीना (al-Shahr al-Asamm)"
-      ur: "کر مہینہ (al-Shahr al-Asamm)"
-      ja: "聾の月 (al-Shahr al-Asamm)"
+      ru: "Глухой месяц"
+      zh: "聋月"
+      hi: "बहरा महीना"
+      ur: "کر مہینہ"
+      ja: "聾の月"
       id: "Bulan Tuli (al-Shahr al-Asamm)"
 
   - source: أهل النقل
@@ -614,7 +614,7 @@ terms:
       fr: "les gens de la transmission"
       es: "la gente de la transmisión"
       pt: "as pessoas da transmissão"
-      ru: "люди передачи (ахль ан-наql)"
+      ru: "люди передачи"
       zh: "传述之人"
       hi: "प्रसारण के लोग"
       ur: "اهلِ نقل"

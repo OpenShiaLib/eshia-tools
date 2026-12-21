@@ -41,6 +41,16 @@ TRANSLATABLE = {"p", "h"}   # page/hr/image blocks pass through untouched
 # in the output is a red flag worth reporting
 NON_ARABIC_SCRIPT = {"en", "fr", "es", "pt", "ru", "zh", "hi", "ja", "id"}
 
+# Targets whose script has no Latin letters at all. Latin prose in these is
+# always a leak: an English word the model could not resist, or an English
+# glossary parenthetical that has no business sitting inside Japanese,
+# Chinese, Devanagari, Persian, Urdu or Cyrillic text.
+NON_LATIN_TARGET = {"fa", "ur", "ru", "zh", "hi", "ja"}
+# 4+ letters, so short codes (BP, SMS, PDF) never trip it; ISBN/EPUB are
+# allowed explicitly in case the source spells them differently.
+LATIN_WORD_RE = re.compile(r"[A-Za-z]{4,}")
+LATIN_CODES = {"bp", "isbn", "pdf", "epub", "doi"}
+
 SYSTEM_TEMPLATE = """You are a senior translator of classical Islamic \
 scholarship (Shi'i hadith, fiqh and kalaam prose) from {src} into {target}.
 
@@ -496,6 +506,15 @@ def qa_segment(src_blk: dict, tgt: dict, lang: str,
                     f"{DIGIT_RE.findall(fold_digit_script(sb))}")
             # a note copied over verbatim in Arabic inside a non-Arabic
             # target was never translated at all
+            if lang in NON_LATIN_TARGET:
+                allowed = {w.lower() for w in LATIN_WORD_RE.findall(sa)}
+                allowed |= LATIN_CODES
+                leaks = sorted({w for w in LATIN_WORD_RE.findall(sb)
+                                if w.lower() not in allowed})
+                if leaks:
+                    problems.append(
+                        f"footnote {a.get('ref')} Latin words not in source: "
+                        f"{leaks[:6]}")
             if lang in NON_ARABIC_SCRIPT and ARABIC_RE.search(sa) and \
                     _norm_ws(sb) == _norm_ws(sa):
                 problems.append(
@@ -528,6 +547,19 @@ def qa_segment(src_blk: dict, tgt: dict, lang: str,
         # allow short residual strings (a quoted citation, a name)
         if ar > 24 and ar > 0.15 * len(tgt_text):
             problems.append(f"{ar} Arabic chars left untranslated")
+
+    # 3b. Latin prose leaking into a script that has no Latin letters.
+    #     Words the SOURCE segment already carries (URLs, e-mail addresses,
+    #     BP/ISBN/PDF/EPUB codes) are legitimate data and pass through;
+    #     anything else is an English word sitting inside Persian, Urdu,
+    #     Cyrillic, Chinese, Devanagari or Japanese.
+    if lang in NON_LATIN_TARGET:
+        allowed = {w.lower() for w in LATIN_WORD_RE.findall(src_text)}
+        allowed |= LATIN_CODES
+        leaks = sorted({w for w in LATIN_WORD_RE.findall(tgt_text)
+                        if w.lower() not in allowed})
+        if leaks:
+            problems.append(f"Latin words not in source: {leaks[:6]}")
 
     # 4. glossary compliance (lenient only on script/punctuation variants)
     folded_tgt = _fold_glossary(tgt_text)

@@ -242,7 +242,13 @@ def cmd_create(repo: Path, lang: str, push: bool, keep: bool) -> int:
     # 5. verify the branch really is isolated before publishing it
     _verify(repo, branch, lang)
     if push:
-        _git(repo, "push", REMOTE, branch)
+        # An orphan branch is rebuilt from scratch (a fresh root commit with
+        # no shared history), so updating an EXISTING branch is always a
+        # non-fast-forward. Without --force the push is rejected and the
+        # remote silently keeps the stale translation — which is how a
+        # patched book can look published while the release still serves the
+        # old text.
+        _git(repo, "push", *(["--force"] if existed else []), REMOTE, branch)
         if current_branch(repo) == MAIN:
             _git(repo, "push", REMOTE, MAIN, check=False)
         print(f"[lang] {repo.name}: pushed {branch}")
