@@ -228,8 +228,8 @@ def cmd_create(repo: Path, lang: str, push: bool, keep: bool) -> int:
         mpath.unlink(missing_ok=True)
         _git(repo, "add", "-A")
         if not _git(repo, "diff", "--cached", "--quiet", check=False).returncode == 0:
-            _git(repo, "-c", "user.name=Seyal Zavira",
-                 "-c", "user.email=seyal@seyalcraft.net",
+            _git(repo, "-c", "user.name=OpenShiaLib",
+                 "-c", "user.email=365240642+OpenShiaLib@users.noreply.github.com",
                  "commit", "-q", "-m",
                  f"Move {lang} to its own orphan branch {branch}\n\n"
                  f"main keeps tools, config, content/ar/ and content/en/.\n"

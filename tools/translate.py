@@ -45,7 +45,9 @@ NON_ARABIC_SCRIPT = {"en", "fr", "es", "pt", "ru", "zh", "hi", "ja", "id"}
 # always a leak: an English word the model could not resist, or an English
 # glossary parenthetical that has no business sitting inside Japanese,
 # Chinese, Devanagari, Persian, Urdu or Cyrillic text.
-NON_LATIN_TARGET = {"fa", "ur", "ru", "zh", "hi", "ja"}
+NON_LATIN_TARGET = {"ar", "fa", "ur", "ru", "zh", "hi", "ja"}
+TITLE_BOOK_GI = 900_000_000
+TITLE_CH_BASE = 900_000_001
 # 4+ letters, so short codes (BP, SMS, PDF) never trip it; ISBN/EPUB are
 # allowed explicitly in case the source spells them differently.
 LATIN_WORD_RE = re.compile(r"[A-Za-z]{4,}")
@@ -80,6 +82,12 @@ it over in Arabic inside a non-Arabic target (Qur'an, hadith, report...).
 to 976: keep those exact numbers and that exact form. Rewriting it as \
 `Qur'an 9:35-9:76` invents a chapter:verse reference that is not in the \
 book. Numbers inside footnotes are copied, not interpreted.
+6d. EMBEDDED ARABIC & SCRIPT PURITY: In Persian or mixed-language sources, \
+embedded Arabic Qur'anic verses, hadiths, supplications, and book titles \
+MUST also be translated fully into {target} — never copy Arabic or Persian \
+words untranslated into a non-Arabic target. When {target} is Arabic (ar), \
+use standard Arabic letters (ي ك, never Persian ی ک گ چ پ ژ) and translate \
+Persian book titles/phrases rather than leaving them in Persian.
 7. Do not wrap the text in quotation marks or add speaker labels.
 8. Output ONLY the JSON array described in the TASK. No prose, no markdown \
 fence.
@@ -126,7 +134,11 @@ def flat_blocks(book: dict) -> list[tuple[int, int, dict]]:
 
 
 def is_translatable(blk: dict) -> bool:
-    return blk.get("type") in TRANSLATABLE and bool(blk.get("text", "").strip())
+    if blk.get("type") not in TRANSLATABLE:
+        return False
+    cleaned = re.sub(r"[\u200c\u200d\u200e\u200f\u0640]", "",
+                     strip_tashkeel(blk.get("text", "")))
+    return bool(cleaned.strip())
 
 
 # ------------------------------------------------------------ prompt bits
@@ -202,10 +214,10 @@ def payload_for(batch: list[tuple[int, dict]]) -> str:
     """
     items = []
     for gi, blk in batch:
-        item: dict = {"i": gi, "t": strip_tashkeel(blk["text"])}
+        item: dict = {"i": gi, "t": strip_tashkeel(blk["text"]).replace("\u0640", "")}
         if blk.get("footnotes"):
             item["f"] = [{"r": f.get("ref"),
-                          "t": strip_tashkeel(f.get("text") or "")}
+                          "t": strip_tashkeel(f.get("text") or "").replace("\u0640", "")}
                          for f in blk["footnotes"]]
         items.append(item)
     return json.dumps(items, ensure_ascii=False, indent=1)
@@ -243,8 +255,17 @@ def parse_response(text: str, expected: set[int]) -> dict[int, dict]:
                 raise ValueError(f"item {i} has unusable index {item.get('i')!r}")
         if not str(item.get("t", "")).strip():
             raise ValueError(f"item {idx} has empty translation")
-        out[idx] = {"t": str(item["t"]),
-                    "f": item.get("f") if isinstance(item.get("f"), list) else []}
+        fns = item.get("f") if isinstance(item.get("f"), list) else []
+        norm_fns = []
+        for fn in fns:
+            if isinstance(fn, dict):
+                nf = dict(fn)
+                if "r" in nf and nf["r"] is not None:
+                    nf["r"] = fold_digit_script(str(nf["r"])).strip()
+                norm_fns.append(nf)
+            else:
+                norm_fns.append(fn)
+        out[idx] = {"t": str(item["t"]), "f": norm_fns}
     return out
 
 
@@ -261,8 +282,8 @@ DIGIT_RE = re.compile(r"\d+")
 # numbers as ASCII; a Persian text legitimately writes ۴۳ where the Arabic
 # master writes 43. Compare numeral VALUE, never numeral SCRIPT — folding
 # both sides keeps `43 -> 44` a real defect while `43 -> ۴۳` is not.
-_DIGIT_SCRIPT_TABLE = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩",
-                                    "0123456789" * 2)
+_DIGIT_SCRIPT_TABLE = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩०१२३४५६७८९",
+                                    "0123456789" * 3)
 
 
 def fold_digit_script(s: str) -> str:
@@ -475,7 +496,8 @@ def qa_segment(src_blk: dict, tgt: dict, lang: str,
         problems.append(f"footnote count {len(src_fns)}->{len(tgt_fns)}")
     else:
         for a, b in zip(src_fns, tgt_fns):
-            if a.get("ref") != b.get("r"):
+            if fold_digit_script(str(a.get("ref") or "")).strip() != \
+                    fold_digit_script(str(b.get("r") or "")).strip():
                 problems.append(f"footnote ref {a.get('ref')}->{b.get('r')}")
             # the note BODY is data too: the source's index numbers must
             # survive verbatim. Models "helpfully" rewrite `Qur'an 935-976`
@@ -519,6 +541,12 @@ def qa_segment(src_blk: dict, tgt: dict, lang: str,
                     _norm_ws(sb) == _norm_ws(sa):
                 problems.append(
                     f"footnote {a.get('ref')} left untranslated: {sa[:40]!r}")
+            elif lang in NON_ARABIC_SCRIPT and len(ARABIC_RE.findall(sb)) >= 4:
+                problems.append(
+                    f"footnote {a.get('ref')} has {len(ARABIC_RE.findall(sb))} Arabic chars left untranslated")
+            if lang == "ar" and re.search(r"[پچژگ]", sb):
+                problems.append(
+                    f"footnote {a.get('ref')} Persian-only letters leaked into Arabic target")
 
     # 2. numbers must survive (hadith numbering, inline refs)
     if DIGIT_RE.findall(fold_digit_script(src_text)) != \
@@ -544,9 +572,10 @@ def qa_segment(src_blk: dict, tgt: dict, lang: str,
     # 3. untranslated leftovers in non-Arabic-script targets
     if lang in NON_ARABIC_SCRIPT:
         ar = len(ARABIC_RE.findall(tgt_text))
-        # allow short residual strings (a quoted citation, a name)
-        if ar > 24 and ar > 0.15 * len(tgt_text):
+        if ar >= 4:
             problems.append(f"{ar} Arabic chars left untranslated")
+    if lang == "ar" and re.search(r"[پچژگ]", tgt_text):
+        problems.append("Persian-only letters leaked into Arabic target")
 
     # 3b. Latin prose leaking into a script that has no Latin letters.
     #     Words the SOURCE segment already carries (URLs, e-mail addresses,
@@ -591,7 +620,7 @@ def qa_segment(src_blk: dict, tgt: dict, lang: str,
     _t, _s = len(tgt_text.strip()), len(src_text.strip())
     if not tgt_text.strip() or (_t < 3 and _s > _t * 5):
         problems.append("empty/near-empty translation")
-    if tgt_text.strip().startswith(("[", "{", "```")):
+    if re.match(r'^(?:```|\{\s*"|\[\s*\{)', tgt_text.strip()):
         problems.append("looks like raw JSON leaked into text")
 
     return problems
@@ -634,6 +663,8 @@ def assemble(src_book: dict, segs: dict[int, dict],
                              "text": (tr["f"][k].get("t")
                                       if k < len(tr["f"]) else "")}
                             for k, f in enumerate(blk["footnotes"])]
+            elif blk.get("type") in TRANSLATABLE:
+                new["text"] = ""
             blocks.append(new)
         title = ch.get("title", "")
         # The chapter title is whatever HEADING duplicates it — usually block
@@ -642,15 +673,21 @@ def assemble(src_book: dict, segs: dict[int, dict],
         # test left that title untranslated: the PDF title page then set the
         # Arabic title in a Latin-only font and printed nothing.
         src_blocks = ch.get("blocks") or []
+        matched_h = False
         for bi, sb in enumerate(src_blocks):
             if (sb.get("type") == "h" and sb.get("text") == title):
                 tr = segs.get(gi_of(src_book, ci, bi))
                 if tr and str(tr.get("t", "")).strip():
                     title = str(tr["t"]).strip()
+                    matched_h = True
                 break
+        if not matched_h and title:
+            tr_t = segs.get(TITLE_CH_BASE + ci)
+            if tr_t and str(tr_t.get("t", "")).strip():
+                title = str(tr_t["t"]).strip()
         out_chapters.append({**ch, "title": title, "blocks": blocks})
 
-    return {
+    out_doc = {
         "schema": src_book["schema"],
         "slug": src_book["slug"],
         "language": target_lang,
@@ -661,6 +698,14 @@ def assemble(src_book: dict, segs: dict[int, dict],
         "stats": src_book.get("stats"),
         "chapters": out_chapters,
     }
+    if (src_book.get("title") or "").strip():
+        tr_bt = segs.get(TITLE_BOOK_GI)
+        out_doc["title"] = (
+            str(tr_bt["t"]).strip()
+            if tr_bt and str(tr_bt.get("t", "")).strip()
+            else str(src_book["title"]).strip()
+        )
+    return out_doc
 
 
 _GI_CACHE: dict[str, dict] = {}
@@ -715,7 +760,7 @@ def verify_alignment(src_book: dict, tgt_book: dict) -> list[str]:
                                 "the Arabic master was damaged")
             if tb.get("text") is None:
                 problems.append(f"{tag} blk{bi}: target has no text slot")
-            elif not (tb.get("text") or "").strip() and not tb.get("_untranslated"):
+            elif is_translatable(sb) and not (tb.get("text") or "").strip() and not tb.get("_untranslated"):
                 # assemble() only blanks a slot when it flags it; an empty
                 # translation with no flag means the text vanished silently
                 problems.append(f"{tag} blk{bi}: empty translation without "
@@ -879,11 +924,27 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
     # translation to the wrong paragraph.
     valid_idx = set()
     blocks_by_gi: dict[int, dict] = {}
+    title_entries: list[tuple[int, dict]] = []
+    if (src_book.get("title") or "").strip():
+        bt_blk = {"type": "h", "level": 1, "text": str(src_book["title"]).strip()}
+        valid_idx.add(TITLE_BOOK_GI)
+        blocks_by_gi[TITLE_BOOK_GI] = bt_blk
+        title_entries.append((TITLE_BOOK_GI, bt_blk))
     for ci, ch in enumerate(src_book["chapters"]):
+        ch_title = (ch.get("title") or "").strip()
+        has_matching_h = False
         for bi, blk in enumerate(ch["blocks"]):
             blocks_by_gi[gi_of(src_book, ci, bi)] = blk
             if is_translatable(blk):
                 valid_idx.add(gi_of(src_book, ci, bi))
+            if blk.get("type") == "h" and (blk.get("text") or "").strip() == ch_title:
+                has_matching_h = True
+        if ch_title and not has_matching_h:
+            tk = TITLE_CH_BASE + ci
+            t_blk = {"type": "h", "level": 1, "text": ch_title}
+            valid_idx.add(tk)
+            blocks_by_gi[tk] = t_blk
+            title_entries.append((tk, t_blk))
     orphans = sorted(set(segs) - valid_idx)
     if orphans:
         print(f"[translate] dropping {len(orphans)} segment(s) that no longer "
@@ -929,6 +990,9 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
     # index; an oversized no-footnote paragraph is split at verse/sentence
     # boundaries into synthetic indexed chunks.
     work: list[dict] = []
+    for tkey, tblk in title_entries:
+        if tkey not in segs:
+            work.append({"key": tkey, "real": tkey, "chunk": None, "blk": tblk, "ch_title": ""})
     next_vkey = 100_000_000
     for ci, ch in enumerate(src_book["chapters"]):
         for bi, blk in enumerate(ch["blocks"]):
@@ -994,11 +1058,13 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
                                 "key": key,
                                 "real": gi,
                                 "chunk": k,
+                                "ch_title": ch.get("title", ""),
                                 "blk": {"type": "p", "text": pieces[k],
                                         "footnotes": pfns[k]},
                             })
                     continue
-            work.append({"key": gi, "real": gi, "chunk": None, "blk": blk})
+            work.append({"key": gi, "real": gi, "chunk": None, "blk": blk,
+                         "ch_title": ch.get("title", "")})
 
     total_todo = len(work)
     if limit is not None:
@@ -1050,10 +1116,18 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
         expected = {u["key"] for u in batch}
         texts = [u["blk"]["text"] for u in batch]
         gblock = glossary_block_for(terms, texts, lang)
+        ch_titles = ", ".join(dict.fromkeys(
+            u.get("ch_title", "") for u in batch if u.get("ch_title")))[:220]
+        ctx_line = (
+            f"\nCONTEXT\nBook: {src_book.get('title', src_book['slug'])}"
+            + (f" | Chapters: {ch_titles}" if ch_titles else "")
+            + "\n"
+        )
         prompt = (SYSTEM_TEMPLATE
                   .format(src=src_lang, target=lang, glossary=gblock,
                           fixed=fixed_block(terms, lang),
                           style=style_block(policy))
+                  + ctx_line
                   + "\n"
                   + TASK_TEMPLATE.format(
                       payload=payload_for([(u["key"], u["blk"])
@@ -1085,9 +1159,13 @@ def translate(repo: Path, lang: str, *, model=None, batch_chars: int = 4000,
                                                       val["t"], refs)
                     val["t"] = normalize_number_separator(val["t"])
                     val["t"] = normalize_digit_script(val["t"], lang)
+                    if lang == "ar":
+                        val["t"] = val["t"].replace("\u06cc", "\u064a").replace("\u06a9", "\u0643")
                     for fn in val.get("f") or []:
                         if isinstance(fn, dict) and isinstance(fn.get("t"), str):
                             fn["t"] = normalize_digit_script(fn["t"], lang)
+                            if lang == "ar":
+                                fn["t"] = fn["t"].replace("\u06cc", "\u064a").replace("\u06a9", "\u0643")
                 missing = expected - set(parsed)
                 if missing:
                     raise ValueError(f"missing indices {sorted(missing)[:5]}")

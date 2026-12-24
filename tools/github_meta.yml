@@ -93,6 +93,25 @@ subjects:
   tohf-al-aqul: [ethics, akhlaq]
   tohfat-al-zair: [ziyarat, guide]
   wasail-al-shia: [hadith, fiqh]
+  # Tarid collection
+  zarurat-marifat-imam: [shia-theology, imam-mahdi, imamology]
+  marifat-imam-ziyarat-al-yasin: [ziyarat, imam-mahdi, shia-theology]
+  shia-dar-doran-ghaybat: [occultation, imam-mahdi, shia-history]
+  imam-zaman-va-shaykh-mufid: [imam-mahdi, al-shaykh-al-mufid, shia-history]
+  simaye-mahdi-dar-quran: [quranic-exegesis, imam-mahdi, quran]
+  ba-saheb-quran-dar-bahar-quran: [quranic-exegesis, imam-mahdi, quran]
+  asami-va-alqab-imam-asr: [imam-mahdi, shia-theology, hadith]
+  tarikh-pormajaraye-hadith: [hadith-history, hadith, shia-history]
+  takalif-al-anam: [occultation, ethics, imam-mahdi]
+  hadaf-sayyid-al-shuhada: [karbala, shia-history, ashura]
+  faryad-dadkhahi-khutba-fadak: [sermon-of-fadak, fatimiyya, shia-history]
+  mahdi-az-didgah-masumin: [imam-mahdi, hadith, shia-theology]
+  ruzshomar-ghadir: [ghadir-khum, shia-history, historical-calendar]
+  ruzshomar-fatimiyya: [fatimiyya, shia-history, historical-calendar]
+  ghesse-shab: [saqifah, shia-history, fatimiyya]
+  sharh-ziyarat-ashura: [ziyarat-ashura, ziyarat, karbala, ashura]
+  # Independent editions
+  naghd-velayat-faghih: [political-theology, fiqh, shia-theology]
 
 # --------------------------------------------------------- generic topics
 # added to every repository, in this order

@@ -415,6 +415,8 @@ def build(repo: Path, lang: str, version: str, book: dict | None = None) -> Path
 # ---------------------------------------------------------------- helpers
 
 def _book_title(book: dict) -> str:
+    if (book.get("title") or "").strip():
+        return str(book["title"]).strip()
     for ch in book["chapters"]:
         if ch.get("title"):
             return ch["title"]
@@ -434,7 +436,12 @@ def _book_author(repo: Path) -> str:
 
 
 def _source_id(book: dict) -> str:
-    return (book.get("source_files") or [""])[0].split("-")[0]
+    sf = (book.get("source_files") or [""])[0]
+    if sf.endswith(".ctx") or sf.lower().startswith("tarid"):
+        return "Tarid"
+    if sf.lower().startswith("independent"):
+        return "Independent"
+    return sf.split("-")[0]
 
 
 def _uuid5(name: str) -> str:

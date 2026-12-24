@@ -50,6 +50,16 @@ def main() -> int:
     volumes = yml.get("volume_count", 1)
     status = yml.get("status", "raw-source")
     licence = str(yml.get("license", "")).split("(")[0].strip()
+    prov = yml.get("provenance") or {}
+    origin = str(prov.get("origin") or "").strip()
+    is_tarid = (origin.lower() == "tarid") or (
+        str(yml.get("source_id") or "").lower() == "tarid"
+    )
+    is_independent = (origin.lower() == "independent") or (
+        str(yml.get("source_id") or "").lower() == "independent"
+    )
+    is_curated = is_tarid or is_independent
+    source_format = str(prov.get("source_format") or "").strip()
 
     book = bookio.load_book(repo, lang)
     chs = book.get("chapters") or []
@@ -76,17 +86,39 @@ def main() -> int:
     if title_orig:
         a_(f"*{title_orig}*")
         a_("")
+    origin_badge = (f"![origin]({badge('origin', 'Tarid', 'purple')}) "
+                    if is_tarid else
+                    f"![origin]({badge('origin', 'Independent', 'teal')}) "
+                    if is_independent else "")
     a_(f"![status]({badge('status', status, status_colour)}) "
+       f"{origin_badge}"
        f"![licence]({badge('licence', licence.replace(' ', '%20')[:24] or 'free', 'blue')}) "
        f"![source language]({badge('source', LANG_NAME.get(lang, lang), 'orange')}) "
        f"![volumes]({badge('volumes', str(volumes), '9cf')})")
     a_("")
-    a_(f"**{title_en}** — a free-licence reference edition of the original "
-       f"text, published so researchers can verify claims against the book "
-       f"itself.")
-    a_("")
-    if author:
-        a_(f"- **Author:** {author}")
+    if is_tarid:
+        a_(f"**{title_en}** — a free-licence reference edition of the original "
+           f"text from the **Tarid** collection *(distinct from the "
+           f"Ghaemiyeh digital library)*, "
+           f"published so researchers can verify claims against the book "
+           f"itself.")
+        a_("")
+        a_("- **Source origin:** Tarid (not Ghaemiyeh)")
+    elif is_independent:
+        a_(f"**{title_en}** — a free-licence reference edition of an "
+           f"independent Persian text *(distinct from the Ghaemiyeh and "
+           f"Tarid collections)*, "
+           f"published so researchers can verify claims against the book "
+           f"itself.")
+        a_("")
+        a_("- **Source origin:** Independent Persian edition")
+    else:
+        a_(f"**{title_en}** — a free-licence reference edition of the original "
+           f"text, published so researchers can verify claims against the book "
+           f"itself.")
+        a_("")
+        if author:
+            a_(f"- **Author:** {author}")
     a_(f"- **Source language:** {LANG_NAME.get(lang, lang)} (`{lang}`)")
     a_(f"- **Volumes:** {volumes}")
     a_(f"- **Status:** `{status}`")
@@ -109,14 +141,19 @@ def main() -> int:
     a_("")
     a_("| | |")
     a_("|---|---|")
+    if is_tarid:
+        a_("| Source origin | Tarid (not Ghaemiyeh) |")
+    elif is_independent:
+        a_("| Source origin | Independent Persian edition |")
     a_(f"| Source language | {LANG_NAME.get(lang, lang)} (`{lang}`) |")
-    if author:
+    if not is_curated and author:
         a_(f"| Author | {author} |")
     a_(f"| Volumes | {volumes} |")
     a_(f"| Chapters | {len(chs):,} |")
     a_(f"| Paragraphs | {len(paras):,} |")
     a_(f"| Footnote references | {notes:,} |")
-    a_(f"| Original print pages | {pages:,} |")
+    if not is_curated or pages > 0:
+        a_(f"| Original print pages | {pages:,} |")
     a_(f"| Words | {words:,} |")
     a_(f"| Languages in this repository | {', '.join('`'+l+'`' for l in langs)} |")
     a_("")
@@ -134,6 +171,33 @@ def main() -> int:
         a_("Languages that are not translated yet appear on the site as "
            "an explicit \"not translated yet\" page rather than falling back "
            "to the source text.")
+        a_("")
+
+    if is_curated and status == "published":
+        dl_base = f"https://github.com/{ACCOUNT}/{slug}/releases/latest/download"
+        a_("## Downloads")
+        a_("")
+        a_(f"Pre-built binaries are published to GitHub Releases "
+           f"([`latest-exports`](https://github.com/{ACCOUNT}/{slug}/releases/latest)):")
+        a_("")
+        if len(langs) > 1:
+            pref = [lang] + (["en"] if "en" in langs and "en" != lang else [])
+            pref += [l for l in ["ar", "ur", "fr", "es", "pt", "ru", "zh", "hi", "ja", "id"]
+                     if l in langs and l not in pref]
+            pref += sorted(l for l in langs if l not in pref)
+            a_("| Lang | EPUB 3 | Print PDF | Read online |")
+            a_("|---|---|---|---|")
+            for l in pref:
+                label = f"`{l}` (source)" if l == lang else f"`{l}`"
+                ep = f"{slug}-{l}.epub"
+                pf = f"{slug}-{l}.pdf"
+                a_(f"| {label} | [`{ep}`]({dl_base}/{ep}) | "
+                   f"[`{pf}`]({dl_base}/{pf}) | [{l}]({homepage}{l}/) |")
+        else:
+            ep = f"{slug}-{lang}.epub"
+            pf = f"{slug}-{lang}.pdf"
+            a_(f"- **EPUB 3:** [`{ep}`]({dl_base}/{ep})")
+            a_(f"- **Print PDF:** [`{pf}`]({dl_base}/{pf})")
         a_("")
 
     a_("## Builds")
@@ -157,7 +221,14 @@ def main() -> int:
     a_("## Repository layout")
     a_("")
     a_("```")
-    a_("source/            original EPUB files, never modified")
+    if is_tarid and source_format == "context-lmtx":
+        a_("source/            original Tarid ConTeXt (.ctx) files, never modified")
+    elif is_tarid:
+        a_("source/            sanitized Tarid source snapshot, never modified")
+    elif is_independent:
+        a_("source/            sanitized source snapshot, never modified")
+    else:
+        a_("source/            original EPUB files, never modified")
     a_(f"content/{lang:<11} canonical text (book.json) — the single source")
     if lang != "en":
         a_("content/en/        reference English translation")

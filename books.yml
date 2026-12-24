@@ -400,3 +400,157 @@
   author: "محمدباقر بن محمدتقی علامه مجلسی"
   language: "fa"
   volumes: 1
+
+# Tarid collection
+- slug: zarurat-marifat-imam
+  source_id: "Tarid"
+  origin: "Tarid"
+  title_en: "Necessity of Knowing the Imam (Imamology)"
+  title_original: "ضرورت معرفت امام (امام‌شناسی)"
+  author: "مجموعهٔ طرید (Tarid)"
+  language: "fa"
+  volumes: 1
+
+- slug: marifat-imam-ziyarat-al-yasin
+  source_id: "Tarid"
+  origin: "Tarid"
+  title_en: "Knowledge of Imam al-Mahdi in Ziyarat Al-Yasin"
+  title_original: "معرفت امام زمان (علیه السلام) در زیارت آل یاسین"
+  author: "مجموعهٔ طرید (Tarid)"
+  language: "fa"
+  volumes: 1
+
+- slug: shia-dar-doran-ghaybat
+  source_id: "Tarid"
+  origin: "Tarid"
+  title_en: "The Shia in the Era of Occultation"
+  title_original: "شیعه در دوران غیبت: شیعیان، ناسازگار با حکومت‌ها"
+  author: "مجموعهٔ طرید (Tarid)"
+  language: "fa"
+  volumes: 1
+
+- slug: imam-zaman-va-shaykh-mufid
+  source_id: "Tarid"
+  origin: "Tarid"
+  title_en: "Imam al-Mahdi and Shaykh al-Mufid"
+  title_original: "امام زمان (علیه السلام) و شیخ مفید (رضوان الله علیه)"
+  author: "مجموعهٔ طرید (Tarid)"
+  language: "fa"
+  volumes: 1
+
+- slug: simaye-mahdi-dar-quran
+  source_id: "Tarid"
+  origin: "Tarid"
+  title_en: "Portrait of the Promised Mahdi in the Qur'an"
+  title_original: "سیمای مهدی موعود (علیه السلام) در قرآن"
+  author: "مجموعهٔ طرید (Tarid)"
+  language: "fa"
+  volumes: 1
+
+- slug: ba-saheb-quran-dar-bahar-quran
+  source_id: "Tarid"
+  origin: "Tarid"
+  title_en: "With the Master of the Qur'an in the Spring of the Qur'an (30 Juz)"
+  title_original: "با صاحب قرآن در بهار قرآن: ۳۰ جزء قرآن و اشارات مهدوی"
+  author: "مجموعهٔ طرید (Tarid)"
+  language: "fa"
+  volumes: 1
+
+- slug: asami-va-alqab-imam-asr
+  source_id: "Tarid"
+  origin: "Tarid"
+  title_en: "Names and Titles of Imam al-Asr"
+  title_original: "اسامی و القاب حضرت ولیّ امر، امام عصر (عجل الله فرجه)"
+  author: "مجموعهٔ طرید (Tarid)"
+  language: "fa"
+  volumes: 1
+
+- slug: tarikh-pormajaraye-hadith
+  source_id: "Tarid"
+  origin: "Tarid"
+  title_en: "The Eventful History of Hadith Through Time"
+  title_original: "تاریخ پرماجرای حدیث در گذر زمان"
+  author: "مجموعهٔ طرید (Tarid)"
+  language: "fa"
+  volumes: 1
+
+- slug: takalif-al-anam
+  source_id: "Tarid"
+  origin: "Tarid"
+  title_en: "Duties of Humankind During the Occultation of the Imam"
+  title_original: "تکالیف الأنام فی غیبة الإمام (عليه الصلاة والسلام)"
+  author: "مجموعهٔ طرید (Tarid)"
+  language: "fa"
+  volumes: 1
+
+- slug: hadaf-sayyid-al-shuhada
+  source_id: "Tarid"
+  origin: "Tarid"
+  title_en: "The Objective of Imam al-Husayn's Departure from Mecca toward Kufa"
+  title_original: "هدف حضرت سیدالشهداء (علیه السلام) از خروج از مکه و حرکت به سوی کوفه"
+  author: "مجموعهٔ طرید (Tarid)"
+  language: "fa"
+  volumes: 1
+
+- slug: faryad-dadkhahi-khutba-fadak
+  source_id: "Tarid"
+  origin: "Tarid"
+  title_en: "The Cry for Justice in the Sermon of Fadak"
+  title_original: "فریاد دادخواهی بانوی بهشت در خطبه فدکیّه (به همراه متن و ترجمهٔ خطبهٔ فدک)"
+  author: "مجموعهٔ طرید (Tarid)"
+  language: "fa"
+  volumes: 1
+
+- slug: mahdi-az-didgah-masumin
+  source_id: "Tarid"
+  origin: "Tarid"
+  title_en: "Imam al-Mahdi from the Perspective of the Infallibles"
+  title_original: "مهدی موعود (عجل الله فرجه) از دیدگاه معصومین (علیهم السلام)"
+  author: "مجموعهٔ طرید (Tarid)"
+  language: "fa"
+  volumes: 1
+
+- slug: ruzshomar-ghadir
+  source_id: "Tarid"
+  origin: "Tarid"
+  title_en: "Chronicle of Ghadir"
+  title_original: "روزشمار غدیر"
+  author: "مجموعهٔ طرید (Tarid)"
+  language: "fa"
+  volumes: 1
+
+- slug: ruzshomar-fatimiyya
+  source_id: "Tarid"
+  origin: "Tarid"
+  title_en: "Chronicle of Fatimiyya"
+  title_original: "روزشمار فاطمیه"
+  author: "مجموعهٔ طرید (Tarid)"
+  language: "fa"
+  volumes: 1
+
+- slug: ghesse-shab
+  source_id: "Tarid"
+  origin: "Tarid"
+  title_en: "Ghesse-ye Shab (Night's Tale: Events of Saqifah)"
+  title_original: "قصهٔ شب: ماجرای غصب ولایت در سقیفه"
+  author: "مجموعهٔ طرید (Tarid)"
+  language: "fa"
+  volumes: 1
+
+- slug: sharh-ziyarat-ashura
+  source_id: "Tarid"
+  origin: "Tarid"
+  title_en: "Sharh va Barresi-ye Ziyarat Ashura (Commentary on Ziyarat Ashura)"
+  title_original: "شرح و بررسی زیارت عاشورا"
+  author: "مجموعهٔ طرید (Tarid)"
+  language: "fa"
+  volumes: 1
+
+- slug: naghd-velayat-faghih
+  source_id: "Independent"
+  origin: "Independent"
+  title_en: "Critique of Wilayat al-Faqih"
+  title_original: "نقد ولایت فقیه"
+  author: "مجموعهٔ مستقل"
+  language: "fa"
+  volumes: 1

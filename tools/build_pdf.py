@@ -853,8 +853,11 @@ _DUMMY_TITLES = {"اشاره", "اشارة"}
 
 
 def _book_title(book: dict) -> str:
-    # title lives in the first real chapter heading; skip the converter's
-    # `اشاره` / `اشارة` placeholders so the title page says نهج البلاغة.
+    # Prefer explicit book-level title when present (e.g. Tarid ConTeXt books),
+    # otherwise fall back to the first real chapter heading (skipping dummy
+    # `اشاره` / `اشارة` placeholders).
+    if (book.get("title") or "").strip():
+        return str(book["title"]).strip()
     for ch in book["chapters"]:
         t = (ch.get("title") or "").strip()
         if t and t not in _DUMMY_TITLES:
@@ -877,7 +880,12 @@ def _book_author(book: dict, repo: Path) -> str:
 
 
 def _source_id(book: dict) -> str:
-    return (book.get("source_files") or [""])[0].split("-")[0]
+    sf = (book.get("source_files") or [""])[0]
+    if sf.endswith(".ctx") or sf.lower().startswith("tarid"):
+        return "Tarid"
+    if sf.lower().startswith("independent"):
+        return "Independent"
+    return sf.split("-")[0]
 
 
 def main():

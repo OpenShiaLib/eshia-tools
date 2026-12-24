@@ -909,7 +909,7 @@ for (const { lang, translated } of langs) {
 
   const my = have.find((h) => h.lang === lang).book;
 
-  const title = my.chapters.find((c) => c.title)?.title || humanBookTitle;
+  const title = (my.title || '').trim() || my.chapters.find((c) => c.title)?.title || humanBookTitle;
   writeFileSync(join(dir, 'index.md'), renderIndex(lang, my, title, available), 'utf8');
   writeFileSync(join(dir, 'purpose.md'), PURPOSE[lang] || PURPOSE.en, 'utf8');
 

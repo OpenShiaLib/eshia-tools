@@ -65,6 +65,15 @@ PHRASE = {
     "isna-ashari": "a work of Twelver Shi'i theology",
     "shia-scholarship": "a work of Shi'i scholarship",
     "quranic-stories": "a retelling of the Qur'anic stories",
+    "imam-mahdi": "a work on Imam al-Mahdi",
+    "ziyarat-ashura": "a commentary on Ziyarat Ashura",
+    "saqifah": "a historical narrative on Saqifah",
+    "ghadir-khum": "a historical chronicle of Ghadir Khum",
+    "fatimiyya": "a historical chronicle on Fatimah al-Zahra",
+    "sermon-of-fadak": "a study of the Sermon of Fadak",
+    "hadith-history": "a work on the history of hadith",
+    "occultation": "a work on the era of occultation",
+    "political-theology": "a work of Shi'i political theology",
 }
 LANG_NAME = {"ar": "Arabic", "fa": "Persian", "ur": "Urdu", "en": "English"}
 
@@ -84,8 +93,16 @@ def build(repo: str, entry: dict, meta: dict) -> dict:
 
     phrase = PHRASE.get(subjects[0], f"a {subjects[0].replace('-', ' ')} work") \
         if subjects else "a reference work"
-    author_part = f" by {author_en}" if author_en else ""
-    desc = (f"{title} — {phrase}{author_part}. "
+    origin = entry.get("origin")
+    if origin and origin.lower() == "independent":
+        who_part = " (independent Persian edition)"
+    elif origin:
+        who_part = f" ({origin} collection)"
+    elif author_en:
+        who_part = f" by {author_en}"
+    else:
+        who_part = ""
+    desc = (f"{title} — {phrase}{who_part}. "
             f"{volumes} volume{'s' if volumes != 1 else ''}, "
             f"{LANG_NAME.get(lang, lang)} source. "
             f"Free-licence reference edition; publication is not endorsement.")
@@ -94,7 +111,9 @@ def build(repo: str, entry: dict, meta: dict) -> dict:
 
     topics = list(meta.get("common") or [])
     topics.append(meta.get("language_topic", {}).get(lang, lang))
-    if author_en:
+    if origin and origin.lower() != "independent":
+        topics.append(slugify(origin))
+    elif not origin and author_en:
         topics.append(slugify(author_en))
     topics += subjects
     # de-duplicate, keep order, respect GitHub's limits
@@ -117,7 +136,7 @@ def gh(args: list[str]) -> subprocess.CompletedProcess:
 
 def current_topics(repo: str) -> list[str]:
     p = gh(["repo", "view", f"{ACCOUNT}/{repo}", "--json", "repositoryTopics",
-            "--jq", "[.repositoryTopics[].name] | join(\",\")"])
+            "--jq", "[(.repositoryTopics // [])[].name] | join(\",\")"])
     return [t for t in p.stdout.strip().split(",") if t]
 
 
