@@ -61,10 +61,14 @@ RULES: dict[str, list[tuple[re.Pattern[str], object]]] = {
     "fr": [
         (re.compile(r"\b[Dd]u\s+(?:[Cc]ommandeur|[Pp]rince) des [Cc]royants\b"),
          _cap_repl("d'Amir al-Mu'minin", "D'Amir al-Mu'minin")),
+        (re.compile(r"\b[Dd]e\s+(?:[Ll]e\s+)?(?:[Cc]ommandeur|[Pp]rince) des [Cc]royants\b"),
+         _cap_repl("d'Amir al-Mu'minin", "D'Amir al-Mu'minin")),
         (re.compile(r"\b[Aa]u\s+(?:[Cc]ommandeur|[Pp]rince) des [Cc]royants\b"),
          _cap_repl("à Amir al-Mu'minin", "À Amir al-Mu'minin")),
         (re.compile(r"\b(?:[Ll]e\s+)?(?:[Cc]ommandeur|[Pp]rince) des [Cc]royants\b"),
          "Amir al-Mu'minin"),
+        (re.compile(r"\b[Dd]e\s+Amir al-Mu'minin\b"),
+         _cap_repl("d'Amir al-Mu'minin", "D'Amir al-Mu'minin")),
     ],
     "es": [
         (re.compile(r"\b[Dd]el\s+(?:[Cc]omandante|[Pp]ríncipe|[Ee]mir) de los (?:[Cc]reyentes|[Ff]ieles)\b"),
@@ -142,7 +146,16 @@ def write_orphan_branch(repo: Path, lang: str, tgt_book: dict, segs_raw: dict) -
         subprocess.run(["git", "-C", str(repo), "branch", "-D", tmp_br], check=False, capture_output=True)
         shutil.rmtree(tmp, ignore_errors=True)
 
-def patch_book_and_segs(book: dict, segs: dict, lang: str, samples: list | None = None) -> int:
+# Blocks where the Persian source quotes historical enemies using the caliphal
+# title for non-Ali rulers (Yazid, Abu Bakr) — leave untouched as literal prose.
+SKIP_BLOCKS = {
+    ("hadaf-sayyid-al-shuhada", 9, 2),
+    ("hadaf-sayyid-al-shuhada", 10, 11),
+    ("ruzshomar-fatimiyya", 1, 18),
+}
+
+
+def patch_book_and_segs(book: dict, segs: dict, lang: str, slug: str = "", samples: list | None = None) -> int:
     changed = 0
     # Book title
     bt = book.get("title")
@@ -170,6 +183,9 @@ def patch_book_and_segs(book: dict, segs: dict, lang: str, samples: list | None 
                     segs[tk]["t"] = nt
                 changed += n
         for bi, blk in enumerate(ch.get("blocks", [])):
+            if (slug, ci, bi) in SKIP_BLOCKS:
+                gi += 1
+                continue
             t = blk.get("text", "")
             if isinstance(t, str) and t:
                 nt, n = rewrite_text(t, lang)
@@ -209,7 +225,7 @@ def process_repo(slug: str, *, apply: bool, show_samples: bool) -> dict:
     if en_bj.exists():
         b = json.loads(en_bj.read_text(encoding="utf-8"))
         s = json.loads(en_sj.read_text(encoding="utf-8")) if en_sj.exists() else {}
-        n = patch_book_and_segs(b, s, "en", samples if show_samples else None)
+        n = patch_book_and_segs(b, s, "en", slug, samples if show_samples else None)
         if n:
             counts["en"] = n
             updated_langs.append("en")
@@ -230,7 +246,7 @@ def process_repo(slug: str, *, apply: bool, show_samples: bool) -> dict:
         sb = subprocess.check_output(["git", "-C", str(repo), "show", f"lang/{lang}:content/{lang}/segments.json"], text=True)
         b = json.loads(bb)
         s = json.loads(sb)
-        n = patch_book_and_segs(b, s, lang, samples if show_samples else None)
+        n = patch_book_and_segs(b, s, lang, slug, samples if show_samples else None)
         if n:
             counts[lang] = n
             updated_langs.append(lang)
