@@ -64,6 +64,10 @@ summarise, or "improve" the argument.
 in the form given. Deviation is a defect.
 4. Keep proper names, isnad chains and citations recognisable, using the \
 glossary's transliteration where one is given.
+4b. PROPER ISLAMIC TITLES: Never translate proper titles such as أمير المؤمنين / \
+امیرالمؤمنین semantically (never 'Commander of the Faithful', 'Commandeur des \
+Croyants', 'Comandante de los Creyentes', etc.); always keep them as the proper \
+transliterated title given in the glossary (e.g. Amir al-Mu'minin).
 5. Preserve every number, every footnote reference written like (1), and any \
 leading hadith number such as "10-".
 5a. A PARENTHESISED NUMBER IS TEXT: `(021)`, `(0098311)`, `(1407)` are
@@ -603,8 +607,8 @@ def qa_segment(src_blk: dict, tgt: dict, lang: str,
         if lang in ("ru", "hi") and _inflection_match(wanted, folded_tgt):
             continue
         # accept a glossary form that differs only in a leading article:
-        # "the Commander of the Faithful" is legitimately "O Commander of
-        # the Faithful" in a vocative, and "al-" drops the same way.
+        # "the Messenger of God" is legitimately "O Messenger of God" in a
+        # vocative, and "al-" drops the same way.
         if any(_fold_glossary(a) in folded_tgt
                for a in _strip_leading_article(wanted) if a):
             continue

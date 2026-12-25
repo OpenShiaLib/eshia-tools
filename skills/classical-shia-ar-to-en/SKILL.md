@@ -102,7 +102,7 @@ and `qa_segment` cannot drift apart.
 
 | honorifics → always parenthesised | | titles / terms → never parenthesised |
 |---|---|---|
-| `صلى الله عليه وآله` → `(may God bless him and his Household)` | | `أمير المؤمنين` → `the Commander of the Faithful` |
+| `صلى الله عليه وآله` → `(may God bless him and his Household)` | | `أمير المؤمنين` → `Amir al-Mu'minin` |
 | `عليه السلام` → `(peace be upon him)` | | `رسول الله` → `the Messenger of God` |
 | `عليها السلام` → `(peace be upon her)` | | `الهجرة` → `Hijra` *(never "migration")* |
 | `عليهم السلام` → `(peace be upon them)` | | `الجاهلية` → `Age of Ignorance` |

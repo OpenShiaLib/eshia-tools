@@ -346,6 +346,8 @@ def commit_en_if_dirty(repo: Path, slug: str) -> None:
             "git",
             "-C",
             str(repo),
+            "-c", "user.name=OpenShiaLib",
+            "-c", "user.email=365240642+OpenShiaLib@users.noreply.github.com",
             "commit",
             "-m",
             "Add English translation (iceman-contributor-free) [skip ci]",
@@ -474,7 +476,8 @@ def process_book(slug: str, workers: int, *, translate_only: bool = False) -> di
         log(f"================ TRANSLATE-ONLY DONE {slug} in {elapsed}s ================")
         return {"slug": slug, "translate_only": True, "elapsed_s": elapsed, "qa": qa_results}
 
-    # 4. Build & validate all 12 EPUBs & 12 PDFs
+    # 4. Build & validate all 12 EPUBs & 12 PDFs (clear stale .langcache first!)
+    shutil.rmtree(repo / ".langcache", ignore_errors=True)
     exports: dict[str, dict] = {}
     for l in ALL_LANGS:
         log(f"[{slug}/{l}] building EPUB + PDF")
@@ -491,6 +494,7 @@ def process_book(slug: str, workers: int, *, translate_only: bool = False) -> di
     yml_path.write_text(yml_txt, encoding="utf-8")
 
     run_cmd([sys.executable, str(HERE / "build_readme.py"), "--repo", str(repo)])
+    shutil.rmtree(repo / "site" / "src" / "content" / "docs", ignore_errors=True)
     run_cmd(
         [sys.executable, str(HERE / "build_site.py"), "--repo", str(repo), "--engine", "starlight"],
         capture=True,
@@ -522,7 +526,12 @@ def process_book(slug: str, workers: int, *, translate_only: bool = False) -> di
     if bad_staged:
         raise RuntimeError(f"[{slug}] forbidden files staged: {bad_staged[:5]}")
     run_cmd(
-        ["git", "-C", str(repo), "commit", "-m", "Publish 12-language translations and Starlight site"],
+        [
+            "git", "-C", str(repo),
+            "-c", "user.name=OpenShiaLib",
+            "-c", "user.email=365240642+OpenShiaLib@users.noreply.github.com",
+            "commit", "-m", "Publish 12-language translations and Starlight site",
+        ],
         capture=True,
     )
     run_cmd(["git", "-C", str(repo), "push", "origin", "main"])

@@ -492,20 +492,21 @@ terms:
 # ---------------------------------------------------------------------------
   - source: أمير المؤمنين
     kind: title
-    note: "Ali ibn Abi Talib; a title, not an aside — no parentheses"
+    note: "Proper title of Imam Ali ibn Abi Talib; NEVER translate semantically (never 'Commander of the Faithful') — keep as proper title, no parentheses"
+    variants: ["امیرالمؤمنین", "امیرالمومنین", "امیر المؤمنین", "امیر المومنین", "أميرالمؤمنين"]
     always: true
     render:
-      en: "the Commander of the Faithful"
+      en: "Amir al-Mu'minin"
       fa: "امیرالمؤمنین"
-      ar: "امیرالمؤمنین"
-      fr: "le Commandeur des Croyants"
-      es: "el Comandante de los Creyentes"
-      pt: "o Comandante dos Crentes"
-      ru: "повелитель верующих"
-      zh: "信士的长官"
-      hi: "मोमिनों का अमीर"
+      ar: "أمير المؤمنين"
+      fr: "Amir al-Mu'minin"
+      es: "Amir al-Mu'minin"
+      pt: "Amir al-Mu'minin"
+      ru: "Амир аль-Муминин"
+      zh: "阿米尔·穆民宁"
+      hi: "अमीरुल मोमिनीन"
       ur: "امیرالمؤمنین"
-      ja: "信者の長"
+      ja: "アミール・アル＝ムゥミニーン"
       id: "Amirul Mukminin"
 
   - source: رسول الله
